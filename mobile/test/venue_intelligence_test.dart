@@ -20,13 +20,11 @@ import 'package:worldlens/theme/worldlens_theme.dart';
 
 class _MockLocationBackend implements LocationBackend {
   _MockLocationBackend({
-    this.serviceEnabled = true,
-    this.permission = LocationPermission.whileInUse,
     this.position,
   });
 
-  bool serviceEnabled;
-  LocationPermission permission;
+  bool serviceEnabled = true;
+  LocationPermission permission = LocationPermission.whileInUse;
   Position? position;
 
   @override
@@ -370,6 +368,13 @@ void main() {
     testWidgets(
         'Home shows real venues, filters categories/search, and never fabricates Tokyo/active counts',
         (WidgetTester tester) async {
+      // Use a phone-sized viewport tall enough for the lazy SliverList to
+      // render both sample nearby venues in view.
+      tester.view.physicalSize = const Size(412, 1100);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
       final repo = _MockPlacesRepository(
         places: [
           _samplePlace(

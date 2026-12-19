@@ -22,13 +22,11 @@ enum NearbyPlacesStatus {
 /// avoiding duplicate GPS streams and unnecessary API traffic.
 class NearbyPlacesController extends ChangeNotifier {
   NearbyPlacesController({
-    required LocationSessionController locationController,
-    required NearbyPlacesRepository repository,
+    required this._locationController,
+    required this._repository,
     int initialRadiusMeters = 1000,
     this.autoRefreshDistanceMeters = 200,
-  })  : _locationController = locationController,
-        _repository = repository,
-        _radiusMeters = initialRadiusMeters {
+  }) : _radiusMeters = initialRadiusMeters {
     _locationController.addListener(_onLocationChanged);
   }
 

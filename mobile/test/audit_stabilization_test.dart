@@ -17,13 +17,12 @@ import 'package:worldlens/widgets/camera_sensor_hud.dart';
 
 class _AuditLocationBackend implements LocationBackend {
   _AuditLocationBackend({
-    this.serviceEnabled = true,
     this.permission = LocationPermission.whileInUse,
     this.initialPosition,
-    Stream<Position>? stream,
-  }) : _stream = stream;
+    this._stream,
+  });
 
-  bool serviceEnabled;
+  bool serviceEnabled = true;
   LocationPermission permission;
   Position? initialPosition;
   final Stream<Position>? _stream;
@@ -361,13 +360,16 @@ void main() {
         'Rapid tab switching works without stale Tokyo/Daikanyama location',
         (WidgetTester tester) async {
       await tester.pumpWidget(const WorldLensApp());
-      await tester.pumpAndSettle();
+      // Avoid pumpAndSettle(): HomeScreen displays an indeterminate loading
+      // indicator while location lookup is in flight.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
 
       for (final tab in ['Explore', 'Saved', 'Profile', 'Home']) {
         await tester.tap(find.text(tab).last);
         await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
       }
-      await tester.pumpAndSettle();
 
       expect(
         find.text('Point your camera. Discover nearby places.'),

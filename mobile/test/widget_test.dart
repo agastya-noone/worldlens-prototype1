@@ -14,7 +14,10 @@ void main() {
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(const WorldLensApp());
-    await tester.pumpAndSettle();
+    // Avoid pumpAndSettle(): HomeScreen displays an indeterminate loading
+    // indicator while location lookup is in flight.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('WorldLens'), findsWidgets);
     expect(

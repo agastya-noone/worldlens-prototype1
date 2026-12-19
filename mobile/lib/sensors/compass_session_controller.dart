@@ -38,11 +38,10 @@ class CompassSessionController extends ChangeNotifier {
   CompassSessionController({
     CompassBackend? backend,
     double smoothingAlpha = 0.35,
-    Duration minNotificationInterval = const Duration(milliseconds: 45),
+    this._minNotificationInterval = const Duration(milliseconds: 45),
     DateTime Function()? clock,
   })  : _backend = backend ?? const FlutterCompassBackend(),
         _smoothingAlpha = smoothingAlpha.clamp(0.05, 1.0),
-        _minNotificationInterval = minNotificationInterval,
         _clock = clock ?? DateTime.now;
 
   final CompassBackend _backend;
@@ -133,18 +132,21 @@ class CompassSessionController extends ChangeNotifier {
         final nextRounded = normalizeHeading(nextSmoothed);
 
         final now = _clock();
-        final deltaFromLast = _smoothedHeading == null
+        final rawDelta = _smoothedHeading == null
+            ? 180.0
+            : _shortestDelta(_smoothedHeading!, target).abs();
+        final smoothedDelta = _smoothedHeading == null
             ? 180.0
             : _shortestDelta(_smoothedHeading!, nextSmoothed).abs();
 
         // Suppress tiny jitter ticks within the notification interval while
-        // always passing significant rotations (>= 4°) immediately.
+        // always passing significant rotations (>= 4° raw turn) immediately.
         final withinThrottleWindow = _lastNotifiedAt != null &&
             now.difference(_lastNotifiedAt!) < _minNotificationInterval &&
-            deltaFromLast < 4.0;
+            rawDelta < 4.0;
         final unchanged = _status == CompassStatus.active &&
             _headingDegrees == nextRounded &&
-            deltaFromLast < 0.4;
+            smoothedDelta < 0.4;
 
         if (withinThrottleWindow || unchanged) {
           _lastUpdatedAt = now;

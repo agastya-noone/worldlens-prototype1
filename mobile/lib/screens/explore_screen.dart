@@ -45,7 +45,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
     _controller = widget.nearbyPlacesController ??
         WorldLensStateScope.of(context).nearbyPlacesController;
-    _controller?.ensureLoaded();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _controller?.ensureLoaded();
+    });
   }
 
   @override
@@ -62,7 +65,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
         listenable: Listenable.merge([
           controller,
           controller.locationController,
-          if (appState != null) appState,
+          ?appState,
         ]),
         builder: (context, _) {
           final filtered = controller.filteredPlaces;

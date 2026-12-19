@@ -85,27 +85,33 @@ class _CameraScreenState extends State<CameraScreen>
     _dependenciesInitialized = true;
 
     final sharedScope = WorldLensStateScope.maybeOf(context);
+    var shouldStartLocation = false;
     if (widget.locationController != null) {
       _location = widget.locationController!;
       _ownsLocation = false;
     } else if (sharedScope != null) {
       _location = sharedScope.locationController;
       _ownsLocation = false;
-      if (!_location.isTracking &&
-          _location.status == LocationStatus.idle) {
-        _location.start();
-      }
+      shouldStartLocation = !_location.isTracking &&
+          _location.status == LocationStatus.idle;
     } else {
       _location = LocationSessionController();
       _ownsLocation = true;
-      _location.start();
+      shouldStartLocation = true;
     }
 
     _nearbyPlaces =
         widget.nearbyPlacesController ?? sharedScope?.nearbyPlacesController;
     _horizontalFov = sharedScope?.preferences.directionalFovDegrees ??
         WorldLensConfig.defaultHorizontalFovDegrees;
-    _nearbyPlaces?.ensureLoaded();
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (shouldStartLocation) {
+        _location.start();
+      }
+      _nearbyPlaces?.ensureLoaded();
+    });
   }
 
   @override

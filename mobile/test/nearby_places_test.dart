@@ -21,14 +21,12 @@ import 'package:worldlens/theme/worldlens_theme.dart';
 
 class _StubLocationBackend implements LocationBackend {
   _StubLocationBackend({
-    this.serviceEnabled = true,
-    this.permission = LocationPermission.whileInUse,
     this.initialPosition,
-    Stream<Position>? stream,
-  }) : _stream = stream;
+    this._stream,
+  });
 
-  bool serviceEnabled;
-  LocationPermission permission;
+  bool serviceEnabled = true;
+  LocationPermission permission = LocationPermission.whileInUse;
   Position? initialPosition;
   final Stream<Position>? _stream;
   int streamListenCount = 0;
@@ -72,12 +70,11 @@ class _StubGeocoder implements GeocodingBackend {
 
 class _FakeNearbyRepo implements NearbyPlacesRepository {
   _FakeNearbyRepo({
-    this.places = const [],
     this.error,
     this.completer,
   });
 
-  List<NearbyPlace> places;
+  List<NearbyPlace> places = const [];
   NearbyPlacesException? error;
   Completer<NearbyPlacesResult>? completer;
   int fetchCount = 0;

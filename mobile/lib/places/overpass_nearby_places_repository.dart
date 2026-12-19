@@ -613,7 +613,7 @@ out center tags;
     final streetPart = [house, street].whereType<String>().join(' ').trim();
     final parts = <String>[
       if (streetPart.isNotEmpty) streetPart,
-      if (suburb != null) suburb,
+      ?suburb,
       if (city != null && city != suburb) city,
     ];
 

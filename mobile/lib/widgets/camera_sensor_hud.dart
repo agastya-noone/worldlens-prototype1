@@ -34,108 +34,134 @@ class CameraSensorHud extends StatelessWidget {
         final action = _gpsAction(locationController);
         final compassText = _compassStatusText(compassController);
 
-        return ClipRRect(
-          borderRadius: BorderRadius.circular(18),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: WorldLensColors.obsidian.withValues(alpha: 0.72),
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: WorldLensColors.borderGlass),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // GPS status indicator & accuracy
-                  Container(
-                    width: 7,
-                    height: 7,
-                    decoration: BoxDecoration(
-                      color: gpsColor,
-                      shape: BoxShape.circle,
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final gpsSection = Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 7,
+                  height: 7,
+                  decoration: BoxDecoration(
+                    color: gpsColor,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 7),
+                Flexible(
+                  child: Text(
+                    gpsText,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: WorldLensTypography.mono(
+                      size: 11,
+                      weight: FontWeight.w500,
+                      color: locationController.status == LocationStatus.active
+                          ? WorldLensColors.warmWhite
+                          : WorldLensColors.stone,
                     ),
                   ),
-                  const SizedBox(width: 7),
-                  Flexible(
-                    child: Text(
-                      gpsText,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: WorldLensTypography.mono(
-                        size: 11,
-                        weight: FontWeight.w500,
-                        color: locationController.status == LocationStatus.active
-                            ? WorldLensColors.warmWhite
-                            : WorldLensColors.stone,
+                ),
+                if (action != null) ...[
+                  const SizedBox(width: 8),
+                  GestureDetector(
+                    onTap: action.onTap,
+                    behavior: HitTestBehavior.opaque,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
                       ),
-                    ),
-                  ),
-                  if (action != null) ...[
-                    const SizedBox(width: 8),
-                    GestureDetector(
-                      onTap: action.onTap,
-                      behavior: HitTestBehavior.opaque,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: WorldLensColors.limeDim,
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                            color:
-                                WorldLensColors.limePulse.withValues(alpha: 0.4),
-                          ),
-                        ),
-                        child: Text(
-                          action.label,
-                          style: WorldLensTypography.body(
-                            size: 10,
-                            weight: FontWeight.w600,
-                            color: WorldLensColors.limePulse,
-                          ),
+                      decoration: BoxDecoration(
+                        color: WorldLensColors.limeDim,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color:
+                              WorldLensColors.limePulse.withValues(alpha: 0.4),
                         ),
                       ),
-                    ),
-                  ],
-                  // Subtle vertical divider
-                  Container(
-                    width: 1,
-                    height: 14,
-                    margin: const EdgeInsets.symmetric(horizontal: 10),
-                    color: WorldLensColors.borderElevated,
-                  ),
-                  // Compass heading & cardinal direction
-                  Icon(
-                    LucideIcons.compass,
-                    size: 13,
-                    color: compassController.status == CompassStatus.active
-                        ? WorldLensColors.limePulse
-                        : WorldLensColors.muted,
-                  ),
-                  const SizedBox(width: 5),
-                  Flexible(
-                    flex: 0,
-                    child: Text(
-                      compassText,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: WorldLensTypography.mono(
-                        size: 11,
-                        weight: FontWeight.w500,
-                        color: compassController.status == CompassStatus.active
-                            ? WorldLensColors.warmWhite
-                            : WorldLensColors.stone,
+                      child: Text(
+                        action.label,
+                        style: WorldLensTypography.body(
+                          size: 10,
+                          weight: FontWeight.w600,
+                          color: WorldLensColors.limePulse,
+                        ),
                       ),
                     ),
                   ),
                 ],
+              ],
+            );
+
+            final compassSection = Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  LucideIcons.compass,
+                  size: 13,
+                  color: compassController.status == CompassStatus.active
+                      ? WorldLensColors.limePulse
+                      : WorldLensColors.muted,
+                ),
+                const SizedBox(width: 5),
+                Flexible(
+                  child: Text(
+                    compassText,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: WorldLensTypography.mono(
+                      size: 11,
+                      weight: FontWeight.w500,
+                      color: compassController.status == CompassStatus.active
+                          ? WorldLensColors.warmWhite
+                          : WorldLensColors.stone,
+                    ),
+                  ),
+                ),
+              ],
+            );
+
+            final useCompactWrap = constraints.maxWidth < 320;
+
+            return ClipRRect(
+              borderRadius: BorderRadius.circular(18),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: WorldLensColors.obsidian.withValues(alpha: 0.72),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: WorldLensColors.borderGlass),
+                  ),
+                  child: useCompactWrap
+                      ? Wrap(
+                          alignment: WrapAlignment.center,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 10,
+                          runSpacing: 6,
+                          children: [gpsSection, compassSection],
+                        )
+                      : Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(child: gpsSection),
+                            Container(
+                              width: 1,
+                              height: 14,
+                              margin:
+                                  const EdgeInsets.symmetric(horizontal: 10),
+                              color: WorldLensColors.borderElevated,
+                            ),
+                            compassSection,
+                          ],
+                        ),
+                ),
               ),
-            ),
-          ),
+            );
+          },
         );
       },
     );

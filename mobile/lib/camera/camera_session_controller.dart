@@ -87,8 +87,12 @@ class CameraSessionController extends ChangeNotifier {
           // Prior init failures are handled by that call.
         }
       }
-      await _waitForPendingDispose();
-      await _releaseController(notify: false);
+      if (_pendingDispose != null) {
+        await _waitForPendingDispose();
+      }
+      if (_controller != null) {
+        await _releaseController(notify: false);
+      }
       if (_isStale(token)) return;
 
       if (_cameras.isEmpty) {

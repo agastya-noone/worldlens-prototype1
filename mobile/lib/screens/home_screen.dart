@@ -47,8 +47,11 @@ class _HomeScreenState extends State<HomeScreen> {
     if (!_initialized) {
       _initialized = true;
       final state = widget.appStateOverride ?? WorldLensStateScope.of(context);
-      state.locationController.ensureStarted();
-      state.nearbyPlacesController.ensureLoaded();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        state.locationController.ensureStarted();
+        state.nearbyPlacesController.ensureLoaded();
+      });
     }
   }
 
@@ -361,17 +364,21 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        Text(
-                          'Nearby venues',
-                          style: WorldLensTypography.display(
-                            size: 20,
-                            weight: FontWeight.w600,
-                            letterSpacing: -0.02,
+                        Expanded(
+                          child: Text(
+                            'Nearby venues',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: WorldLensTypography.display(
+                              size: 20,
+                              weight: FontWeight.w600,
+                              letterSpacing: -0.02,
+                            ),
                           ),
                         ),
+                        const SizedBox(width: 12),
                         GestureDetector(
                           onTap: widget.onOpenExplore,
                           behavior: HitTestBehavior.opaque,
@@ -380,6 +387,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             children: [
                               Text(
                                 'Explore all',
+                                maxLines: 1,
                                 style: WorldLensTypography.body(
                                   size: 12,
                                   weight: FontWeight.w500,

@@ -22,7 +22,7 @@ class UrlLauncherVenueActionLauncher implements VenueActionLauncher {
 
     try {
       if (await canLaunchUrl(geoUri)) {
-        return launchUrl(geoUri, mode: LaunchMode.externalApplication);
+        return await launchUrl(geoUri, mode: LaunchMode.externalApplication);
       }
     } catch (_) {
       // Fall back to OpenStreetMap web URL below.

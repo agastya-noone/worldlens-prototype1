@@ -18,11 +18,10 @@ import 'package:worldlens/widgets/nearby_place_sheet.dart';
 class _TestLocationBackend implements LocationBackend {
   _TestLocationBackend({
     required this.initialPosition,
-    Stream<Position>? stream,
-  }) : _stream = stream;
+  });
 
   final Position initialPosition;
-  final Stream<Position>? _stream;
+  final Stream<Position>? _stream = null;
 
   @override
   Future<bool> isLocationServiceEnabled() async => true;
