@@ -1,0 +1,15 @@
+class: VenueOffer
+table: venue_offer
+fields:
+  venueKey: String
+  title: String
+  description: String
+  validFrom: DateTime
+  validUntil: DateTime
+  terms: String?
+  redemptionUrl: String?
+  isVerified: bool
+  createdAt: DateTime
+indexes:
+  venue_offer_key_validity_idx:
+    fields: venueKey, validFrom, validUntil

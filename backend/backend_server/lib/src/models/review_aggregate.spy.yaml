@@ -1,0 +1,7 @@
+class: ReviewAggregate
+fields:
+  venueKey: String
+  reviewCount: int
+  averageRating: double?
+  reviews: List<VenueReview>
+  reviewLabel: String

@@ -324,13 +324,17 @@ void main() {
       expect(matcher.match(text: 'COLLEGE ROAD HYDERABAD', location: loc), isNull);
     });
 
-    test('rejects matching signage text when GPS is far from campus', () {
+    test('matches valid signage text even when GPS is far from campus', () {
       final farLoc = _fix(lat: 17.65000, lng: 78.52000, accuracy: 10.0);
 
-      expect(
-        matcher.match(text: 'CMR Technical Campus', location: farLoc),
-        isNull,
+      final result = matcher.match(
+        text: 'CMR Technical Campus',
+        location: farLoc,
       );
+      expect(result, isNotNull);
+      expect(result!.venue.id, VerifiedVenueCatalog.cmrtcCanonicalId);
+      expect(result.distanceMeters, isNotNull);
+      expect(result.distanceMeters!, greaterThan(5000));
     });
 
     test('throttled scanner skips scans inside throttle window', () async {

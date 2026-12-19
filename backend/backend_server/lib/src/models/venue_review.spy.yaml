@@ -1,0 +1,15 @@
+class: VenueReview
+table: venue_review
+fields:
+  venueKey: String
+  reviewerName: String
+  rating: int
+  reviewText: String
+  clientSubmissionId: String
+  createdAt: DateTime
+indexes:
+  venue_review_key_created_idx:
+    fields: venueKey, createdAt
+  venue_review_client_submission_unique_idx:
+    fields: clientSubmissionId
+    unique: true

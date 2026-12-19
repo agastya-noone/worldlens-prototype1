@@ -1,11 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../backend/worldlens_backend_service.dart';
 import '../models/nearby_place.dart';
 import '../models/user_preferences.dart';
 import '../data/verified_events.dart';
 import '../data/verified_venues.dart';
+import '../places/composite_venue_repository.dart';
 import '../places/current_venue_resolver.dart';
 import '../places/geo_math.dart';
+import '../places/geoapify_nearby_places_repository.dart';
 import '../places/nearby_places_controller.dart';
 import '../places/nearby_places_repository.dart';
 import '../places/overpass_nearby_places_repository.dart';
@@ -32,7 +35,9 @@ class WorldLensAppState extends ChangeNotifier {
     VenueActionLauncher? actionLauncher,
     VerifiedVenueCatalog? venueCatalog,
     CurrentVenueResolver? currentVenueResolver,
+    WorldLensBackendService? backendService,
   })  : venueCatalog = venueCatalog ?? const VerifiedVenueCatalog(),
+        backendService = backendService ?? WorldLensBackendService(),
         eventRepository = eventRepository ??
             VerifiedCuratedEventRepository(
               venueCatalog: venueCatalog ?? const VerifiedVenueCatalog(),
@@ -47,22 +52,40 @@ class WorldLensAppState extends ChangeNotifier {
     this.locationController = locationController ?? LocationSessionController();
     this.currentVenueResolver = currentVenueResolver ??
         CurrentVenueResolver(venueCatalog: this.venueCatalog);
-    final repo = nearbyPlacesRepository ??
-        OverpassNearbyPlacesRepository(venueCatalog: this.venueCatalog);
-    _ownedOverpassRepository =
-        nearbyPlacesRepository == null && repo is OverpassNearbyPlacesRepository
-            ? repo
-            : null;
+    final OverpassNearbyPlacesRepository? ownedOverpass;
+    final GeoapifyNearbyPlacesRepository? ownedGeoapify;
+    final NearbyPlacesRepository repo;
+    if (nearbyPlacesRepository != null) {
+      repo = nearbyPlacesRepository;
+      ownedOverpass = null;
+      ownedGeoapify = null;
+    } else {
+      ownedOverpass = OverpassNearbyPlacesRepository(
+        venueCatalog: this.venueCatalog,
+      );
+      ownedGeoapify = GeoapifyNearbyPlacesRepository();
+      repo = CompositeVenueRepository(
+        geoapifyRepository: ownedGeoapify,
+        fallbackRepository: ownedOverpass,
+        venueCatalog: this.venueCatalog,
+      );
+    }
+    _ownedOverpassRepository = ownedOverpass;
+    _ownedGeoapifyRepository = ownedGeoapify;
     this.nearbyPlacesRepository = repo;
     this.nearbyPlacesController = nearbyPlacesController ??
         NearbyPlacesController(
           locationController: this.locationController,
           repository: repo,
         );
+    final localIntelligence = CompositeVenueIntelligenceRepository(
+      eventRepository: this.eventRepository,
+      offerRepository: this.offerRepository,
+    );
     this.venueIntelligenceRepository = venueIntelligenceRepository ??
-        CompositeVenueIntelligenceRepository(
-          eventRepository: this.eventRepository,
-          offerRepository: this.offerRepository,
+        FallbackVenueIntelligenceRepository(
+          localRepository: localIntelligence,
+          backendService: this.backendService,
         );
   }
 
@@ -71,6 +94,7 @@ class WorldLensAppState extends ChangeNotifier {
 
   late final LocationSessionController locationController;
   final VerifiedVenueCatalog venueCatalog;
+  final WorldLensBackendService backendService;
   late final CurrentVenueResolver currentVenueResolver;
   late final NearbyPlacesRepository nearbyPlacesRepository;
   late final NearbyPlacesController nearbyPlacesController;
@@ -81,6 +105,7 @@ class WorldLensAppState extends ChangeNotifier {
   late final VenueIntelligenceRepository venueIntelligenceRepository;
   final VenueActionLauncher actionLauncher;
   OverpassNearbyPlacesRepository? _ownedOverpassRepository;
+  GeoapifyNearbyPlacesRepository? _ownedGeoapifyRepository;
 
   List<NearbyPlace> _savedVenues = const [];
   UserPreferences _preferences = const UserPreferences();
@@ -178,10 +203,17 @@ class WorldLensAppState extends ChangeNotifier {
     nearbyPlacesRepository.clearCache();
   }
 
+  /// Starts a single non-blocking backend warmup without delaying UI or camera.
+  void warmupBackend() {
+    backendService.startWarmupInBackground();
+  }
+
   @override
   void dispose() {
     nearbyPlacesController.dispose();
+    _ownedGeoapifyRepository?.dispose();
     _ownedOverpassRepository?.dispose();
+    backendService.dispose();
     locationController.dispose();
     super.dispose();
   }

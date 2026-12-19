@@ -1,0 +1,6 @@
+class: VenueResolutionResult
+fields:
+  status: String
+  venue: Venue?
+  matchedAlias: String?
+  message: String?

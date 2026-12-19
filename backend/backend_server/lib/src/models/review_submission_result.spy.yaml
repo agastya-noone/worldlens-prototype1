@@ -1,0 +1,5 @@
+class: ReviewSubmissionResult
+fields:
+  review: VenueReview
+  aggregate: ReviewAggregate
+  wasDuplicate: bool

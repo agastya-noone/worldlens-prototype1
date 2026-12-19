@@ -1,0 +1,9 @@
+class: VenueIntelligence
+fields:
+  venue: Venue?
+  events: List<VenueEvent>
+  offers: List<VenueOffer>
+  reviewCount: int
+  averageRating: double?
+  recentReviews: List<VenueReview>
+  reviewLabel: String

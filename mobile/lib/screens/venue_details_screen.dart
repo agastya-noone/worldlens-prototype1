@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../backend/worldlens_backend_service.dart';
 import '../data/app_state.dart';
 import '../models/nearby_place.dart';
 import '../models/venue_event.dart';
@@ -11,6 +12,7 @@ import '../places/venue_action_launcher.dart';
 import '../places/venue_intelligence_repository.dart';
 import '../theme/worldlens_colors.dart';
 import '../theme/worldlens_theme.dart';
+import '../widgets/community_reviews_section.dart';
 import '../widgets/nearby_place_icon.dart';
 import '../widgets/verified_event_card.dart';
 
@@ -24,12 +26,14 @@ class VenueDetailsScreen extends StatefulWidget {
     this.appState,
     this.intelligenceRepository,
     this.actionLauncher,
+    this.backendService,
   });
 
   final NearbyPlace place;
   final WorldLensAppState? appState;
   final VenueIntelligenceRepository? intelligenceRepository;
   final VenueActionLauncher? actionLauncher;
+  final WorldLensBackendService? backendService;
 
   @override
   State<VenueDetailsScreen> createState() => _VenueDetailsScreenState();
@@ -40,6 +44,19 @@ class _VenueDetailsScreenState extends State<VenueDetailsScreen> {
   bool _loadingIntelligence = true;
   bool _localSavedFallback = false;
   bool _copiedNotice = false;
+  WorldLensBackendService? _ownedBackendService;
+
+  WorldLensBackendService _resolveBackendService(WorldLensAppState? state) {
+    return widget.backendService ??
+        state?.backendService ??
+        (_ownedBackendService ??= WorldLensBackendService());
+  }
+
+  @override
+  void dispose() {
+    _ownedBackendService?.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -448,6 +465,14 @@ class _VenueDetailsScreenState extends State<VenueDetailsScreen> {
                       loading: _loadingIntelligence,
                       snapshot: _intelligence,
                       onOpenEventSource: (url) => launcher.openWebsite(url),
+                    ),
+                    const SizedBox(height: 24),
+
+                    // Community Reviews Section (explicitly separate from verified ratings)
+                    CommunityReviewsSection(
+                      venueKey: place.id,
+                      backendService: _resolveBackendService(state),
+                      initialAggregate: _intelligence?.reviewAggregate,
                     ),
                     const SizedBox(height: 18),
 

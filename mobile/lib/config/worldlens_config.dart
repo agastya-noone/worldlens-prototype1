@@ -16,10 +16,27 @@ abstract final class WorldLensConfig {
     'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
   ];
 
-  static const String serverpodApiUrl = String.fromEnvironment(
-    'WORLDLENS_API_URL',
+  /// Optional Geoapify Places API key supplied at build time via
+  /// `--dart-define=GEOAPIFY_API_KEY=...`. Never hardcode secrets here.
+  /// When empty, WorldLens automatically uses Overpass without requiring a key.
+  static const String geoapifyApiKey = String.fromEnvironment(
+    'GEOAPIFY_API_KEY',
     defaultValue: '',
   );
+
+  static const String geoapifyPlacesEndpoint = String.fromEnvironment(
+    'WORLDLENS_GEOAPIFY_URL',
+    defaultValue: 'https://api.geoapify.com/v2/places',
+  );
+
+  static const String serverpodApiUrl = String.fromEnvironment(
+    'WORLDLENS_API_URL',
+    defaultValue: 'https://worldlens-backend.api.serverpod.space/',
+  );
+
+  /// Strict maximum duration allowed for live backend venue-intelligence reads
+  /// before silently falling back to local verified records.
+  static const Duration backendReadTimeout = Duration(seconds: 3);
 
   static const int defaultSearchRadiusMeters = 1000;
   static const double defaultHorizontalFovDegrees = 64.0;

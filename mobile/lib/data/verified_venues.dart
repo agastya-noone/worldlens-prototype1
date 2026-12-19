@@ -93,6 +93,9 @@ class VerifiedVenueCatalog {
 
   static const String cmrtcCanonicalId = 'osm:way:738246507';
   static const String cmrtcAuditoriumId = 'osm:way:738247041';
+  static const String cbitCanonicalId = 'verified:cbit-hyderabad';
+  static const String jntuhCanonicalId = 'verified:jntuh-hyderabad';
+  static const String vnrVjietCanonicalId = 'verified:vnrvjiet-hyderabad';
 
   static const VerifiedVenueRecord cmrTechnicalCampus = VerifiedVenueRecord(
     id: cmrtcCanonicalId,
@@ -115,12 +118,87 @@ class VerifiedVenueCatalog {
       'CMR College Technical Campus',
       'CMR College Techinical campus',
       'CMR Technical Campus Auditorium',
+      "YUGMORA '26",
+      'YUGMORA 26',
     ],
     sourceAttribution: 'OpenStreetMap & Official Campus Record (cmrtc.ac.in)',
   );
 
+  static const VerifiedVenueRecord cbit = VerifiedVenueRecord(
+    id: cbitCanonicalId,
+    osmType: 'verified',
+    osmId: 0,
+    officialName: 'Chaitanya Bharathi Institute of Technology',
+    category: NearbyPlaceCategory.education,
+    rawCategoryLabel: 'Engineering College',
+    latitude: 17.390614,
+    longitude: 78.3181,
+    geofenceRadiusMeters: 250.0,
+    website: 'https://www.cbit.ac.in',
+    address: 'Gandipet, Hyderabad, Telangana 500075, India',
+    description:
+        'Autonomous engineering institute located at Gandipet, Hyderabad.',
+    aliases: [
+      'CBIT',
+      'Chaitanya Bharathi',
+      'Chaitanya Bharathi Institute of Technology',
+      'CBIT Hyderabad',
+    ],
+    sourceAttribution: 'Official Campus Record (cbit.ac.in)',
+  );
+
+  static const VerifiedVenueRecord jntuh = VerifiedVenueRecord(
+    id: jntuhCanonicalId,
+    osmType: 'verified',
+    osmId: 0,
+    officialName: 'Jawaharlal Nehru Technological University Hyderabad',
+    category: NearbyPlaceCategory.education,
+    rawCategoryLabel: 'University',
+    latitude: 17.49665,
+    longitude: 78.39252,
+    geofenceRadiusMeters: 300.0,
+    website: 'https://jntuh.ac.in',
+    address: 'Kukatpally, Hyderabad, Telangana 500085, India',
+    description:
+        'Public technological university campus in Kukatpally, Hyderabad.',
+    aliases: [
+      'JNTUH',
+      'JNTU Hyderabad',
+      'Jawaharlal Nehru Technological University Hyderabad',
+      'JNTU',
+    ],
+    sourceAttribution: 'Official Campus Record (jntuh.ac.in)',
+  );
+
+  static const VerifiedVenueRecord vnrVjiet = VerifiedVenueRecord(
+    id: vnrVjietCanonicalId,
+    osmType: 'verified',
+    osmId: 0,
+    officialName: 'VNR Vignana Jyothi Institute of Engineering and Technology',
+    category: NearbyPlaceCategory.education,
+    rawCategoryLabel: 'Engineering College',
+    latitude: 17.5384,
+    longitude: 78.3850,
+    geofenceRadiusMeters: 250.0,
+    website: 'https://www.vnrvjiet.ac.in',
+    address:
+        'Vignana Jyothi Nagar, Pragathi Nagar, Nizampet (S.O.), Bachupally, Hyderabad, Telangana 500090, India',
+    description:
+        'Autonomous engineering institute located in Bachupally, Hyderabad.',
+    aliases: [
+      'VNR',
+      'VNRVJIET',
+      'VNR VJIET',
+      'Vignana Jyothi Institute of Engineering and Technology',
+    ],
+    sourceAttribution: 'Official Campus Record (vnrvjiet.ac.in)',
+  );
+
   static const List<VerifiedVenueRecord> defaultVerifiedVenues = [
     cmrTechnicalCampus,
+    cbit,
+    jntuh,
+    vnrVjiet,
   ];
 
   /// Maps a linked OSM ID (such as the auditorium) or exact alias name to its

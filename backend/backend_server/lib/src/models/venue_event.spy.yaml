@@ -1,0 +1,15 @@
+class: VenueEvent
+table: venue_event
+fields:
+  venueKey: String
+  title: String
+  description: String
+  startAt: DateTime
+  endAt: DateTime
+  sourceUrl: String?
+  registrationUrl: String?
+  isVerified: bool
+  createdAt: DateTime
+indexes:
+  venue_event_key_dates_idx:
+    fields: venueKey, startAt, endAt

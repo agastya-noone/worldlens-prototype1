@@ -21,7 +21,9 @@ class _WorldLensAppState extends State<WorldLensApp>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _appState = WorldLensAppState()..load();
+    _appState = WorldLensAppState()
+      ..load()
+      ..warmupBackend();
     _router = createWorldLensRouter();
   }
 

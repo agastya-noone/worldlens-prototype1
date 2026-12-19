@@ -3,7 +3,6 @@ import 'dart:ui';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../camera/venue_signage_recognizer.dart';
 import '../models/venue_event.dart';
 import '../places/current_venue_resolver.dart';
 import '../repositories/event_repository.dart';
@@ -11,14 +10,11 @@ import '../sensors/location_session_controller.dart';
 import '../theme/worldlens_colors.dart';
 import '../theme/worldlens_theme.dart';
 
-/// Displays the currently identified venue inside the WorldLens camera view.
+/// Displays the current **geofence-resolved** venue inside the WorldLens
+/// camera view when no visual signage selection is active.
 ///
-/// Explicitly distinguishes between:
-/// - **Visual signage match + GPS verification** (`visualSignageAndGps`)
-/// - **Geofence-based venue identity** (`geofence`), never misrepresented as
-///   visual object recognition.
-///
-/// Also surfaces any active/upcoming verified events for the identified venue.
+/// Always labels geofence matches honestly (`Inside campus · Geofence`) and
+/// never misrepresents GPS geofencing as camera visual recognition.
 class CameraVenueBanner extends StatefulWidget {
   const CameraVenueBanner({
     super.key,
@@ -26,14 +22,12 @@ class CameraVenueBanner extends StatefulWidget {
     required this.currentVenueResolver,
     required this.eventRepository,
     required this.onTapVenue,
-    this.signageMatch,
   });
 
   final LocationSessionController locationController;
   final CurrentVenueResolver currentVenueResolver;
   final EventRepository eventRepository;
   final ValueChanged<CurrentVenueMatch> onTapVenue;
-  final SignageRecognitionResult? signageMatch;
 
   @override
   State<CameraVenueBanner> createState() => _CameraVenueBannerState();
@@ -72,11 +66,9 @@ class _CameraVenueBannerState extends State<CameraVenueBanner> {
   }
 
   CurrentVenueMatch? _activeMatch() {
-    final pos = widget.locationController.position;
-    if (widget.signageMatch != null && pos != null) {
-      return widget.signageMatch!.toVenueMatch(pos.accuracyMeters);
-    }
-    return widget.currentVenueResolver.resolve(pos);
+    return widget.currentVenueResolver.resolve(
+      widget.locationController.position,
+    );
   }
 
   Future<void> _refreshEventsIfNeeded() async {
@@ -110,10 +102,6 @@ class _CameraVenueBannerState extends State<CameraVenueBanner> {
     final match = _activeMatch();
     if (match == null) return const SizedBox.shrink();
 
-    final isVisual = match.method == VenueMatchMethod.visualSignageAndGps;
-    final methodLabel = isVisual
-        ? 'Signage matched · GPS verified'
-        : 'Inside campus · Geofence';
     final primaryEvent = _events.isNotEmpty ? _events.first : null;
     final eventStatus = primaryEvent?.statusAt(DateTime.now());
 
@@ -132,7 +120,7 @@ class _CameraVenueBannerState extends State<CameraVenueBanner> {
                 color: WorldLensColors.obsidian.withValues(alpha: 0.78),
                 borderRadius: BorderRadius.circular(18),
                 border: Border.all(
-                  color: WorldLensColors.limePulse.withValues(alpha: 0.4),
+                  color: WorldLensColors.limePulse.withValues(alpha: 0.35),
                 ),
               ),
               child: Row(
@@ -145,10 +133,8 @@ class _CameraVenueBannerState extends State<CameraVenueBanner> {
                       borderRadius: BorderRadius.circular(10),
                     ),
                     alignment: Alignment.center,
-                    child: Icon(
-                      isVisual
-                          ? LucideIcons.scanText
-                          : LucideIcons.graduationCap,
+                    child: const Icon(
+                      LucideIcons.graduationCap,
                       size: 17,
                       color: WorldLensColors.limePulse,
                     ),
@@ -171,8 +157,8 @@ class _CameraVenueBannerState extends State<CameraVenueBanner> {
                         const SizedBox(height: 2),
                         Text(
                           primaryEvent != null && eventStatus != null
-                              ? '${primaryEvent.title} · ${eventStatus.label}'
-                              : methodLabel,
+                              ? '${primaryEvent.title} · ${eventStatus.label} · Geofence'
+                              : 'Inside campus · Geofence',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: WorldLensTypography.mono(

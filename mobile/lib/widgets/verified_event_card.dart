@@ -36,7 +36,7 @@ class VerifiedEventCard extends StatelessWidget {
     final statusBg = isActive
         ? WorldLensColors.limeDim
         : (isEnded
-            ? WorldLensColors.surfaceSubtle
+            ? WorldLensColors.graphite
             : WorldLensColors.elevated);
 
     final dateLabel = formatDateRange(event.startTime, event.endTime);
@@ -88,7 +88,7 @@ class VerifiedEventCard extends StatelessWidget {
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: WorldLensColors.surfaceSubtle,
+                        color: WorldLensColors.graphite,
                         borderRadius: BorderRadius.circular(99),
                         border: Border.all(
                           color: WorldLensColors.borderDefault,
