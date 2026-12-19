@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/app_state.dart';
 import '../models/nearby_place.dart';
+import '../places/current_venue_resolver.dart';
 import '../places/geo_math.dart';
 import '../places/nearby_places_controller.dart';
 import '../sensors/location_session_controller.dart';
@@ -101,6 +102,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
                                     LocationHeaderLabel(
                                       locationController:
                                           controller.locationController,
+                                      currentVenueResolver:
+                                          appState?.currentVenueResolver ??
+                                              const CurrentVenueResolver(),
                                       onTapActive: controller.refresh,
                                     ),
                                     const SizedBox(height: 6),

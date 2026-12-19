@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/app_state.dart';
 import '../models/nearby_place.dart';
+import '../models/venue_event.dart';
 import '../places/geo_math.dart';
 import '../places/nearby_places_controller.dart';
 import '../sensors/location_session_controller.dart';
@@ -13,6 +14,7 @@ import '../widgets/location_header_label.dart';
 import '../widgets/nearby_place_card.dart';
 import '../widgets/nearby_place_icon.dart';
 import '../widgets/nearby_place_sheet.dart';
+import '../widgets/verified_event_card.dart';
 
 /// Location-adaptive WorldLens Home screen displaying real nearby venues,
 /// a direct path into camera-first discovery, category filtering, and honest
@@ -40,6 +42,11 @@ class _HomeScreenState extends State<HomeScreen> {
   String _searchQuery = '';
   NearbyPlaceCategory _selectedCategory = NearbyPlaceCategory.all;
   bool _initialized = false;
+  WorldLensAppState? _appState;
+  List<VenueEvent> _nearbyEvents = const [];
+  double? _lastEventLat;
+  double? _lastEventLng;
+  int? _lastEventRadius;
 
   @override
   void didChangeDependencies() {
@@ -47,16 +54,61 @@ class _HomeScreenState extends State<HomeScreen> {
     if (!_initialized) {
       _initialized = true;
       final state = widget.appStateOverride ?? WorldLensStateScope.of(context);
+      _appState = state;
+      state.locationController.addListener(_maybeLoadEvents);
+      state.nearbyPlacesController.addListener(_maybeLoadEvents);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         state.locationController.ensureStarted();
         state.nearbyPlacesController.ensureLoaded();
+        _maybeLoadEvents();
       });
+    }
+  }
+
+  Future<void> _maybeLoadEvents() async {
+    final state = _appState;
+    if (!mounted || state == null) return;
+    final pos = state.locationController.position;
+    if (pos == null) return;
+    final radius = state.nearbyPlacesController.radiusMeters;
+    if (_lastEventLat != null &&
+        _lastEventLng != null &&
+        _lastEventRadius == radius) {
+      final moved = GeoMath.distanceMeters(
+        _lastEventLat!,
+        _lastEventLng!,
+        pos.latitude,
+        pos.longitude,
+      );
+      if (moved < 150) return;
+    }
+
+    _lastEventLat = pos.latitude;
+    _lastEventLng = pos.longitude;
+    _lastEventRadius = radius;
+
+    try {
+      final result = await state.eventRepository.fetchNearbyEvents(
+        latitude: pos.latitude,
+        longitude: pos.longitude,
+        radiusMeters: radius,
+      );
+      if (!mounted) return;
+      final now = DateTime.now();
+      final visible = result.events
+          .where((event) => !event.isEndedAt(now))
+          .toList(growable: false);
+      setState(() => _nearbyEvents = visible);
+    } catch (_) {
+      // Keep existing events silently if provider lookup fails.
     }
   }
 
   @override
   void dispose() {
+    _appState?.locationController.removeListener(_maybeLoadEvents);
+    _appState?.nearbyPlacesController.removeListener(_maybeLoadEvents);
     _searchController.dispose();
     super.dispose();
   }
@@ -187,9 +239,10 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                           const SizedBox(height: 20),
 
-                          // Real GPS Locality / City
+                          // Real GPS Locality / City or Resolved Venue
                           LocationHeaderLabel(
                             locationController: location,
+                            currentVenueResolver: appState.currentVenueResolver,
                             onTapActive: widget.onOpenExplore,
                           ),
                           const SizedBox(height: 6),
@@ -320,6 +373,57 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
                 const SliverToBoxAdapter(child: SizedBox(height: 28)),
+
+                // Verified Nearby Events (active & upcoming only; ended excluded)
+                if (_nearbyEvents.isNotEmpty &&
+                    _searchQuery.isEmpty &&
+                    _selectedCategory == NearbyPlaceCategory.all) ...[
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: _SectionHeader(
+                        title: 'Verified events',
+                        meta: '${_nearbyEvents.length} nearby',
+                      ),
+                    ),
+                  ),
+                  const SliverToBoxAdapter(child: SizedBox(height: 14)),
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: Column(
+                        children: [
+                          for (final event in _nearbyEvents) ...[
+                            VerifiedEventCard(
+                              event: event,
+                              onTap: () {
+                                final venue =
+                                    appState.venueCatalog.findById(event.venueId);
+                                final pos = location.position;
+                                if (venue != null && pos != null) {
+                                  showNearbyPlaceDetailSheet(
+                                    context,
+                                    venue.toNearbyPlace(
+                                      userLatitude: pos.latitude,
+                                      userLongitude: pos.longitude,
+                                    ),
+                                    appState: appState,
+                                  );
+                                }
+                              },
+                              onOpenSource: event.sourceUrl != null
+                                  ? () => appState.actionLauncher
+                                      .openWebsite(event.sourceUrl!)
+                                  : null,
+                            ),
+                            const SizedBox(height: 12),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SliverToBoxAdapter(child: SizedBox(height: 16)),
+                ],
 
                 // Saved Venues Quick Section (if any saved locally)
                 if (saved.isNotEmpty &&

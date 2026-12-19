@@ -55,7 +55,9 @@ class NearbyPlacesController extends ChangeNotifier {
   LocationSessionController get locationController => _locationController;
   NearbyPlacesRepository get repository => _repository;
   NearbyPlacesStatus get status => _status;
-  List<NearbyPlace> get allPlaces => List.unmodifiable(_allPlaces);
+  List<NearbyPlace> get allPlaces => List.unmodifiable(
+        _allPlaces.where((p) => p.distanceMeters <= _radiusMeters),
+      );
   NearbyPlaceCategory get selectedCategory => _selectedCategory;
   int get radiusMeters => _radiusMeters;
   String? get errorMessage => _errorMessage;
@@ -64,11 +66,13 @@ class NearbyPlacesController extends ChangeNotifier {
   DateTime? get lastUpdated => _lastUpdated;
 
   List<NearbyPlace> get filteredPlaces {
+    final withinRadius =
+        _allPlaces.where((p) => p.distanceMeters <= _radiusMeters);
     if (_selectedCategory == NearbyPlaceCategory.all) {
-      return List.unmodifiable(_allPlaces);
+      return List.unmodifiable(withinRadius);
     }
     return List.unmodifiable(
-      _allPlaces.where((p) => p.category == _selectedCategory),
+      withinRadius.where((p) => p.category == _selectedCategory),
     );
   }
 

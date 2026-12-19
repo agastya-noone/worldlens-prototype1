@@ -2,6 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/nearby_place.dart';
 import '../models/user_preferences.dart';
+import '../data/verified_events.dart';
+import '../data/verified_venues.dart';
+import '../places/current_venue_resolver.dart';
 import '../places/geo_math.dart';
 import '../places/nearby_places_controller.dart';
 import '../places/nearby_places_repository.dart';
@@ -27,7 +30,13 @@ class WorldLensAppState extends ChangeNotifier {
     UserPreferencesRepository? userPreferencesRepository,
     VenueIntelligenceRepository? venueIntelligenceRepository,
     VenueActionLauncher? actionLauncher,
-  })  : eventRepository = eventRepository ?? const UnconnectedEventRepository(),
+    VerifiedVenueCatalog? venueCatalog,
+    CurrentVenueResolver? currentVenueResolver,
+  })  : venueCatalog = venueCatalog ?? const VerifiedVenueCatalog(),
+        eventRepository = eventRepository ??
+            VerifiedCuratedEventRepository(
+              venueCatalog: venueCatalog ?? const VerifiedVenueCatalog(),
+            ),
         offerRepository = offerRepository ?? const UnconnectedOfferRepository(),
         savedItemsRepository =
             savedItemsRepository ?? const LocalSavedItemsRepository(),
@@ -36,7 +45,10 @@ class WorldLensAppState extends ChangeNotifier {
         actionLauncher =
             actionLauncher ?? const UrlLauncherVenueActionLauncher() {
     this.locationController = locationController ?? LocationSessionController();
-    final repo = nearbyPlacesRepository ?? OverpassNearbyPlacesRepository();
+    this.currentVenueResolver = currentVenueResolver ??
+        CurrentVenueResolver(venueCatalog: this.venueCatalog);
+    final repo = nearbyPlacesRepository ??
+        OverpassNearbyPlacesRepository(venueCatalog: this.venueCatalog);
     _ownedOverpassRepository =
         nearbyPlacesRepository == null && repo is OverpassNearbyPlacesRepository
             ? repo
@@ -58,6 +70,8 @@ class WorldLensAppState extends ChangeNotifier {
       LocalSavedItemsRepository.defaultStorageKey;
 
   late final LocationSessionController locationController;
+  final VerifiedVenueCatalog venueCatalog;
+  late final CurrentVenueResolver currentVenueResolver;
   late final NearbyPlacesRepository nearbyPlacesRepository;
   late final NearbyPlacesController nearbyPlacesController;
   final EventRepository eventRepository;

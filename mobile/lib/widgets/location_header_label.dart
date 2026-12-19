@@ -1,22 +1,28 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../places/current_venue_resolver.dart';
 import '../sensors/location_session_controller.dart';
 import '../theme/worldlens_colors.dart';
 import '../theme/worldlens_theme.dart';
 
-/// Displays the user's real reverse-geocoded locality/city from the shared
-/// [LocationSessionController]. Never fabricates or falls back to mock cities.
+/// Displays the user's current recognized venue when confidently inside a known
+/// geofence (e.g. `"CMR Technical Campus"`), falling back to the real
+/// reverse-geocoded locality/city from [LocationSessionController].
+///
+/// Never fabricates or falls back to mock cities.
 class LocationHeaderLabel extends StatelessWidget {
   const LocationHeaderLabel({
     super.key,
     required this.locationController,
     required this.onTapActive,
+    this.currentVenueResolver = const CurrentVenueResolver(),
     this.fontSize = 12,
   });
 
   final LocationSessionController locationController;
   final VoidCallback onTapActive;
+  final CurrentVenueResolver currentVenueResolver;
   final double fontSize;
 
   @override
@@ -24,7 +30,7 @@ class LocationHeaderLabel extends StatelessWidget {
     return ListenableBuilder(
       listenable: locationController,
       builder: (context, _) {
-        final label = _resolveLabel(locationController);
+        final label = _resolveLabel(locationController, currentVenueResolver);
         final iconColor = _resolveIconColor(locationController.status);
         final onTap = _resolveTapAction(locationController);
 
@@ -58,12 +64,19 @@ class LocationHeaderLabel extends StatelessWidget {
     );
   }
 
-  static String _resolveLabel(LocationSessionController controller) {
+  static String _resolveLabel(
+    LocationSessionController controller,
+    CurrentVenueResolver resolver,
+  ) {
     switch (controller.status) {
       case LocationStatus.idle:
       case LocationStatus.initializing:
         return 'Locating…';
       case LocationStatus.active:
+        final venueMatch = resolver.resolve(controller.position);
+        if (venueMatch != null) {
+          return venueMatch.displayName;
+        }
         final place = controller.placeName;
         if (place != null && place.isNotEmpty) {
           return place;

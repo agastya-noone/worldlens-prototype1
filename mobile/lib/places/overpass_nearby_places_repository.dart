@@ -2,9 +2,11 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:http/http.dart' as http;
 
 import '../config/worldlens_config.dart';
+import '../data/verified_venues.dart';
 import '../models/nearby_place.dart';
 import '../repositories/venue_repository.dart';
 import 'geo_math.dart';
@@ -23,29 +25,46 @@ class OverpassNearbyPlacesRepository implements VenueRepository {
   OverpassNearbyPlacesRepository({
     http.Client? client,
     Uri? endpoint,
+    List<Uri>? endpoints,
     this.userAgent = WorldLensConfig.appUserAgent,
-    this.requestTimeout = const Duration(seconds: 15),
+    this.requestTimeout = const Duration(seconds: 12),
     this.cacheTtl = const Duration(minutes: 5),
     this.cacheDistanceMeters = 150,
     this.minRefreshCooldown = const Duration(seconds: 3),
     this.rateLimitCooldown = const Duration(seconds: 30),
+    this.venueCatalog = const VerifiedVenueCatalog(),
     DateTime Function()? clock,
   })  : _client = client ?? http.Client(),
         _ownsClient = client == null,
-        _endpoint = endpoint ?? Uri.parse(defaultEndpoint),
+        _endpoints = _resolveEndpoints(endpoint, endpoints),
         _clock = clock ?? DateTime.now;
 
   static const String defaultEndpoint = WorldLensConfig.overpassEndpoint;
 
+  static List<Uri> _resolveEndpoints(Uri? endpoint, List<Uri>? endpoints) {
+    if (endpoints != null && endpoints.isNotEmpty) {
+      return List.unmodifiable(endpoints);
+    }
+    if (endpoint != null) {
+      return List.unmodifiable([endpoint]);
+    }
+    return List.unmodifiable([
+      Uri.parse(WorldLensConfig.overpassEndpoint),
+      for (final fallback in WorldLensConfig.overpassFallbackEndpoints)
+        if (fallback != WorldLensConfig.overpassEndpoint) Uri.parse(fallback),
+    ]);
+  }
+
   final http.Client _client;
   final bool _ownsClient;
-  final Uri _endpoint;
+  final List<Uri> _endpoints;
   final String userAgent;
   final Duration requestTimeout;
   final Duration cacheTtl;
   final double cacheDistanceMeters;
   final Duration minRefreshCooldown;
   final Duration rateLimitCooldown;
+  final VerifiedVenueCatalog venueCatalog;
   final DateTime Function() _clock;
 
   _CachedSnapshot? _cache;
@@ -90,6 +109,7 @@ class OverpassNearbyPlacesRepository implements VenueRepository {
           _cache!.places,
           latitude: latitude,
           longitude: longitude,
+          maxRadiusMeters: safeRadius,
         );
         return NearbyPlacesResult(
           places: reprojected,
@@ -100,10 +120,22 @@ class OverpassNearbyPlacesRepository implements VenueRepository {
       }
     }
 
-    // Coalesce identical concurrent requests.
+    // Coalesce concurrent requests for the same radius within cache distance
+    // (handles minor GPS jitter between Home and Explore mounting together).
     final key = _RequestKey(latitude, longitude, safeRadius);
-    if (_inFlightRequest != null && _inFlightKey == key) {
-      return _inFlightRequest!;
+    if (_inFlightRequest != null && _inFlightKey != null) {
+      final sameRadius = _inFlightKey!.radius == safeRadius;
+      final closeEnough = GeoMath.distanceMeters(
+            _inFlightKey!.lat,
+            _inFlightKey!.lng,
+            latitude,
+            longitude,
+          ) <
+          cacheDistanceMeters;
+      if (sameRadius && closeEnough) {
+        _debugLog('Coalescing concurrent Overpass request (radius=${safeRadius}m)');
+        return _inFlightRequest!;
+      }
     }
 
     // Honor rate-limit backoff window.
@@ -114,6 +146,7 @@ class OverpassNearbyPlacesRepository implements VenueRepository {
             _cache!.places,
             latitude: latitude,
             longitude: longitude,
+            maxRadiusMeters: safeRadius,
           ),
           fetchedAt: _cache!.fetchedAt,
           radiusMeters: safeRadius,
@@ -137,6 +170,7 @@ class OverpassNearbyPlacesRepository implements VenueRepository {
           _cache!.places,
           latitude: latitude,
           longitude: longitude,
+          maxRadiusMeters: safeRadius,
         ),
         fetchedAt: _cache!.fetchedAt,
         radiusMeters: safeRadius,
@@ -174,81 +208,225 @@ class OverpassNearbyPlacesRepository implements VenueRepository {
       radiusMeters: radiusMeters,
     );
 
-    final http.Response response;
-    try {
-      response = await _client
-          .post(
-            _endpoint,
-            headers: <String, String>{
-              'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
-              'Accept': 'application/json',
-              'User-Agent': userAgent,
-            },
-            body: <String, String>{'data': query},
-          )
-          .timeout(requestTimeout);
-    } on TimeoutException {
-      throw const NearbyPlacesException(
-        type: NearbyPlacesFailureType.timeout,
-        message: 'Request timed out while loading nearby places. Tap Retry.',
+    NearbyPlacesException? lastError;
+
+    for (var i = 0; i < _endpoints.length; i++) {
+      final endpoint = _endpoints[i];
+      final sw = Stopwatch()..start();
+      _debugLog(
+        'Overpass attempt ${i + 1}/${_endpoints.length}: '
+        'host=${endpoint.host} radius=${radiusMeters}m timeout=${requestTimeout.inSeconds}s',
       );
-    } on SocketException {
-      throw const NearbyPlacesException(
-        type: NearbyPlacesFailureType.networkUnavailable,
-        message: 'No internet connection. Connect to the network and tap Retry.',
+
+      final http.Response response;
+      try {
+        response = await _client
+            .post(
+              endpoint,
+              headers: <String, String>{
+                'Content-Type':
+                    'application/x-www-form-urlencoded; charset=UTF-8',
+                'Accept': 'application/json',
+                'User-Agent': userAgent,
+              },
+              body: <String, String>{'data': query},
+            )
+            .timeout(requestTimeout);
+      } on TimeoutException {
+        sw.stop();
+        _debugLog(
+          'Overpass timeout: host=${endpoint.host} elapsed=${sw.elapsedMilliseconds}ms',
+        );
+        lastError = const NearbyPlacesException(
+          type: NearbyPlacesFailureType.timeout,
+          message: 'Request timed out while loading nearby places. Tap Retry.',
+        );
+        continue;
+      } on SocketException catch (e) {
+        sw.stop();
+        _debugLog(
+          'Overpass socket error: host=${endpoint.host} elapsed=${sw.elapsedMilliseconds}ms (${e.runtimeType})',
+        );
+        lastError = const NearbyPlacesException(
+          type: NearbyPlacesFailureType.networkUnavailable,
+          message:
+              'No internet connection. Connect to the network and tap Retry.',
+        );
+        continue;
+      } on http.ClientException {
+        sw.stop();
+        _debugLog(
+          'Overpass client error: host=${endpoint.host} elapsed=${sw.elapsedMilliseconds}ms',
+        );
+        lastError = const NearbyPlacesException(
+          type: NearbyPlacesFailureType.networkUnavailable,
+          message:
+              'Unable to reach OpenStreetMap right now. Check connection and retry.',
+        );
+        continue;
+      }
+
+      sw.stop();
+      _debugLog(
+        'Overpass response: host=${endpoint.host} status=${response.statusCode} '
+        'elapsed=${sw.elapsedMilliseconds}ms bytes=${response.bodyBytes.length}',
       );
-    } on http.ClientException {
-      throw const NearbyPlacesException(
-        type: NearbyPlacesFailureType.networkUnavailable,
-        message: 'Unable to reach OpenStreetMap right now. Check connection and retry.',
+
+      if (response.statusCode == 429) {
+        lastError = const NearbyPlacesException(
+          type: NearbyPlacesFailureType.rateLimited,
+          message: 'OpenStreetMap rate limit reached. Please retry shortly.',
+        );
+        continue;
+      }
+
+      if (response.statusCode == 504) {
+        lastError = const NearbyPlacesException(
+          type: NearbyPlacesFailureType.timeout,
+          message: 'Nearby places server timed out. Please tap Retry.',
+        );
+        continue;
+      }
+
+      if (response.statusCode != 200) {
+        lastError = NearbyPlacesException(
+          type: NearbyPlacesFailureType.serverError,
+          message:
+              'Nearby places service returned HTTP ${response.statusCode}.',
+        );
+        continue;
+      }
+
+      final List<NearbyPlace> parsedPlaces;
+      try {
+        parsedPlaces = parseOverpassResponse(
+          response.body,
+          userLatitude: latitude,
+          userLongitude: longitude,
+          maxRadiusMeters: radiusMeters,
+        );
+      } on NearbyPlacesException catch (e) {
+        _debugLog(
+          'Overpass parse error: host=${endpoint.host} type=${e.type}',
+        );
+        _logMalformedBodyDiagnostic(
+          endpoint: endpoint,
+          response: response,
+        );
+        lastError = e;
+        continue;
+      }
+
+      final mergedPlaces = venueCatalog.mergeIntoPlaces(
+        parsedPlaces,
+        userLatitude: latitude,
+        userLongitude: longitude,
+        maxRadiusMeters: radiusMeters,
+      );
+
+      _debugLog(
+        'Overpass success: host=${endpoint.host} parsed=${parsedPlaces.length} '
+        'merged=${mergedPlaces.length}',
+      );
+
+      final fetchedAt = _clock();
+      _rateLimitedUntil = null;
+      _cache = _CachedSnapshot(
+        latitude: latitude,
+        longitude: longitude,
+        radiusMeters: radiusMeters,
+        fetchedAt: fetchedAt,
+        places: mergedPlaces,
+      );
+
+      return NearbyPlacesResult(
+        places: mergedPlaces,
+        fetchedAt: fetchedAt,
+        radiusMeters: radiusMeters,
+        fromCache: false,
       );
     }
 
-    if (response.statusCode == 429) {
+    if (lastError?.type == NearbyPlacesFailureType.rateLimited) {
       _rateLimitedUntil = _clock().add(rateLimitCooldown);
-      throw const NearbyPlacesException(
-        type: NearbyPlacesFailureType.rateLimited,
-        message: 'OpenStreetMap rate limit reached. Please retry shortly.',
-      );
     }
 
-    if (response.statusCode == 504) {
-      throw const NearbyPlacesException(
-        type: NearbyPlacesFailureType.timeout,
-        message: 'Nearby places server timed out. Please tap Retry.',
-      );
+    throw lastError ??
+        const NearbyPlacesException(
+          type: NearbyPlacesFailureType.serverError,
+          message: 'Unable to load nearby places right now. Tap Retry.',
+        );
+  }
+
+  void _debugLog(String message) {
+    if (kDebugMode) {
+      debugPrint('[WorldLens/Overpass] $message');
     }
+  }
 
-    if (response.statusCode != 200) {
-      throw NearbyPlacesException(
-        type: NearbyPlacesFailureType.serverError,
-        message: 'Nearby places service returned HTTP ${response.statusCode}.',
-      );
+  /// Temporary debug-only diagnostic for failed HTTP 200 Overpass payloads.
+  /// Never logs raw user GPS coordinates or query bodies.
+  void _logMalformedBodyDiagnostic({
+    required Uri endpoint,
+    required http.Response response,
+  }) {
+    if (!kDebugMode) return;
+    final contentType = response.headers['content-type'] ?? 'unknown';
+    final body = response.body;
+    final preview = _redactForDebugLog(
+      body.length > 500 ? body.substring(0, 500) : body,
+    );
+
+    _debugLog(
+      'Diagnostic host=${endpoint.host} contentType="$contentType" '
+      'bytes=${response.bodyBytes.length}',
+    );
+    _debugLog('Diagnostic bodyPreview(redacted)="$preview"');
+
+    try {
+      final decoded = jsonDecode(body);
+      if (decoded is Map<String, dynamic>) {
+        final keys = decoded.keys.toList(growable: false);
+        final hasElements = decoded.containsKey('elements');
+        final elementsType =
+            hasElements ? decoded['elements'].runtimeType.toString() : 'absent';
+        _debugLog(
+          'Diagnostic jsonKeys=$keys hasElements=$hasElements '
+          'elementsType=$elementsType',
+        );
+        final remark = decoded['remark'];
+        if (remark is String && remark.isNotEmpty) {
+          _debugLog(
+            'Diagnostic remark(redacted)="${_redactForDebugLog(remark)}"',
+          );
+        }
+        final error = decoded['error'];
+        if (error != null) {
+          _debugLog(
+            'Diagnostic error(redacted)="${_redactForDebugLog(error.toString())}"',
+          );
+        }
+      } else {
+        _debugLog('Diagnostic jsonTopLevelType=${decoded.runtimeType}');
+      }
+    } on FormatException {
+      _debugLog('Diagnostic jsonDecode=FormatException (non-JSON payload)');
     }
+  }
 
-    final parsedPlaces = parseOverpassResponse(
-      response.body,
-      userLatitude: latitude,
-      userLongitude: longitude,
-      maxRadiusMeters: radiusMeters,
+  static String _redactForDebugLog(String input) {
+    var result = input.replaceAll(RegExp(r'\s+'), ' ').trim();
+    result = result.replaceAll(
+      RegExp(r'around\s*:\s*[^)]*', caseSensitive: false),
+      'around:[REDACTED]',
     );
-
-    final fetchedAt = _clock();
-    _rateLimitedUntil = null;
-    _cache = _CachedSnapshot(
-      latitude: latitude,
-      longitude: longitude,
-      radiusMeters: radiusMeters,
-      fetchedAt: fetchedAt,
-      places: parsedPlaces,
+    result = result.replaceAll(
+      RegExp(r'data\s*=\s*[^&\s"]*', caseSensitive: false),
+      'data=[REDACTED]',
     );
-
-    return NearbyPlacesResult(
-      places: parsedPlaces,
-      fetchedAt: fetchedAt,
-      radiusMeters: radiusMeters,
-      fromCache: false,
-    );
+    // Redact decimal numbers with >= 3 fractional digits to avoid leaking coords.
+    result = result.replaceAll(RegExp(r'-?\d{1,3}\.\d{3,}'), '[NUM]');
+    return result;
   }
 
   /// Builds an Overpass QL union query covering cafes, restaurants, shopping,
@@ -262,9 +440,9 @@ class OverpassNearbyPlacesRepository implements VenueRepository {
     final lat = latitude.toStringAsFixed(6);
     final lng = longitude.toStringAsFixed(6);
     return '''
-[out:json][timeout:15];
+[out:json][timeout:10];
 (
-  nwr["amenity"~"^(cafe|restaurant|fast_food|bar|pub|ice_cream|bakery|cinema|theatre|arts_centre|nightclub|marketplace|community_centre)\$"](around:$radiusMeters,$lat,$lng);
+  nwr["amenity"~"^(cafe|restaurant|fast_food|bar|pub|ice_cream|bakery|cinema|theatre|arts_centre|nightclub|marketplace|community_centre|college|university|school)\$"](around:$radiusMeters,$lat,$lng);
   nwr["shop"](around:$radiusMeters,$lat,$lng);
   nwr["leisure"~"^(park|garden|playground|amusement_arcade|bowling_alley|escape_game|stadium|sports_centre)\$"](around:$radiusMeters,$lat,$lng);
   nwr["tourism"~"^(attraction|museum|gallery|viewpoint|theme_park|zoo|aquarium)\$"](around:$radiusMeters,$lat,$lng);
@@ -299,22 +477,46 @@ out center tags;
     }
 
     final remark = decoded['remark'];
+    final error = decoded['error'];
     final rawElements = decoded['elements'];
-    if (remark is String &&
-        remark.isNotEmpty &&
-        (rawElements is! List || rawElements.isEmpty)) {
-      final lower = remark.toLowerCase();
-      if (lower.contains('rate_limited') || lower.contains('runtime error')) {
-        throw const NearbyPlacesException(
-          type: NearbyPlacesFailureType.rateLimited,
-          message: 'OpenStreetMap query was rate-limited. Please retry.',
-        );
-      }
-      if (lower.contains('timed out')) {
-        throw const NearbyPlacesException(
-          type: NearbyPlacesFailureType.timeout,
-          message: 'OpenStreetMap query timed out. Please retry.',
-        );
+    final hasElementsList = rawElements is List;
+    final emptyOrMissingElements = !hasElementsList || rawElements.isEmpty;
+
+    if (emptyOrMissingElements) {
+      final serverMessage = remark is String && remark.isNotEmpty
+          ? remark
+          : (error is String && error.isNotEmpty ? error : null);
+      if (serverMessage != null) {
+        final lower = serverMessage.toLowerCase();
+        if (lower.contains('timed out') || lower.contains('timeout')) {
+          throw const NearbyPlacesException(
+            type: NearbyPlacesFailureType.timeout,
+            message: 'OpenStreetMap query timed out. Please retry.',
+          );
+        }
+        if (lower.contains('rate_limited') ||
+            lower.contains('too many requests') ||
+            lower.contains('quota')) {
+          throw const NearbyPlacesException(
+            type: NearbyPlacesFailureType.rateLimited,
+            message: 'OpenStreetMap query was rate-limited. Please retry.',
+          );
+        }
+        if (lower.contains('runtime error') ||
+            lower.contains('out of memory') ||
+            lower.contains('error') ||
+            lower.contains('unavailable')) {
+          throw const NearbyPlacesException(
+            type: NearbyPlacesFailureType.serverError,
+            message: 'OpenStreetMap reported a server error. Please retry.',
+          );
+        }
+        if (!hasElementsList) {
+          throw const NearbyPlacesException(
+            type: NearbyPlacesFailureType.serverError,
+            message: 'OpenStreetMap returned an error response. Please retry.',
+          );
+        }
       }
     }
 
@@ -338,13 +540,8 @@ out center tags;
       if (place == null) continue;
       if (!seenIds.add(place.id)) continue;
 
-      // For large polygons/parks whose center is slightly beyond radius, allow
-      // a modest margin for ways/relations while honoring strict radius for nodes.
-      if (maxRadiusMeters != null) {
-        final limit = place.osmType == 'node'
-            ? maxRadiusMeters.toDouble()
-            : maxRadiusMeters * 1.25;
-        if (place.distanceMeters > limit) continue;
+      if (maxRadiusMeters != null && place.distanceMeters > maxRadiusMeters) {
+        continue;
       }
 
       parsed.add(place);
@@ -517,6 +714,12 @@ out center tags;
       return (NearbyPlaceCategory.park, _humanizeTag(leisure));
     }
 
+    if (amenity == 'college' ||
+        amenity == 'university' ||
+        amenity == 'school') {
+      return (NearbyPlaceCategory.education, _humanizeTag(amenity));
+    }
+
     if (tourism == 'attraction' ||
         tourism == 'museum' ||
         tourism == 'gallery' ||
@@ -578,6 +781,7 @@ out center tags;
     List<NearbyPlace> cached, {
     required double latitude,
     required double longitude,
+    required int maxRadiusMeters,
   }) {
     final updated = cached
         .map(
@@ -596,6 +800,7 @@ out center tags;
             ),
           ),
         )
+        .where((p) => p.distanceMeters <= maxRadiusMeters)
         .toList();
     updated.sort((a, b) => a.distanceMeters.compareTo(b.distanceMeters));
     return updated;

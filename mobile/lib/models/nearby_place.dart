@@ -11,6 +11,7 @@ enum NearbyPlaceCategory {
   entertainment('Entertainment'),
   park('Parks'),
   attraction('Attractions'),
+  education('Education'),
   other('Other');
 
   const NearbyPlaceCategory(this.label);
@@ -50,6 +51,8 @@ class NearbyPlace {
     this.phone,
     this.wheelchair,
     this.sourceAttribution = 'OpenStreetMap',
+    this.aliases = const [],
+    this.isVerified = false,
   });
 
   final String id;
@@ -70,6 +73,8 @@ class NearbyPlace {
   final String? phone;
   final String? wheelchair;
   final String sourceAttribution;
+  final List<String> aliases;
+  final bool isVerified;
 
   bool get hasVerifiedDetails =>
       description != null ||
@@ -82,26 +87,35 @@ class NearbyPlace {
   NearbyPlace copyWith({
     double? distanceMeters,
     double? bearingDegrees,
+    String? name,
+    String? description,
+    String? address,
+    String? website,
+    String? sourceAttribution,
+    List<String>? aliases,
+    bool? isVerified,
   }) {
     return NearbyPlace(
       id: id,
       osmType: osmType,
       osmId: osmId,
-      name: name,
+      name: name ?? this.name,
       category: category,
       rawCategoryLabel: rawCategoryLabel,
       latitude: latitude,
       longitude: longitude,
       distanceMeters: distanceMeters ?? this.distanceMeters,
       bearingDegrees: bearingDegrees ?? this.bearingDegrees,
-      description: description,
-      address: address,
+      description: description ?? this.description,
+      address: address ?? this.address,
       openingHours: openingHours,
       cuisine: cuisine,
-      website: website,
+      website: website ?? this.website,
       phone: phone,
       wheelchair: wheelchair,
-      sourceAttribution: sourceAttribution,
+      sourceAttribution: sourceAttribution ?? this.sourceAttribution,
+      aliases: aliases ?? this.aliases,
+      isVerified: isVerified ?? this.isVerified,
     );
   }
 
@@ -125,6 +139,8 @@ class NearbyPlace {
       'phone': phone,
       'wheelchair': wheelchair,
       'sourceAttribution': sourceAttribution,
+      'aliases': aliases,
+      'isVerified': isVerified,
     };
   }
 
@@ -165,6 +181,10 @@ class NearbyPlace {
       wheelchair: json['wheelchair'] as String?,
       sourceAttribution:
           (json['sourceAttribution'] as String?) ?? 'OpenStreetMap',
+      aliases: (json['aliases'] is List)
+          ? (json['aliases'] as List).whereType<String>().toList()
+          : const [],
+      isVerified: (json['isVerified'] as bool?) ?? false,
     );
   }
 }

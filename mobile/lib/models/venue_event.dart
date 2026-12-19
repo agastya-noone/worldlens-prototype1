@@ -1,7 +1,18 @@
+/// Lifecycle status of a [VenueEvent] evaluated against a point in time.
+enum EventStatus {
+  upcoming('Upcoming'),
+  active('Happening now'),
+  ended('Ended');
+
+  const EventStatus(this.label);
+
+  final String label;
+}
+
 /// Reusable event model for verified local venue events and backend feeds.
 ///
-/// Clearly records [dataSource] and [isSampleData] so UI layers can distinguish
-/// real backend/provider events from sample prototype entries.
+/// Clearly records [dataSource], [sourceUrl], [isVerified], and [isSampleData]
+/// so UI layers can distinguish organizer-verified events from sample entries.
 class VenueEvent {
   const VenueEvent({
     required this.id,
@@ -12,8 +23,11 @@ class VenueEvent {
     required this.endTime,
     required this.category,
     required this.dataSource,
+    this.venueName,
+    this.sourceUrl,
     this.registrationUrl,
     this.imageUrl,
+    this.isVerified = false,
     this.isSampleData = false,
   });
 
@@ -21,12 +35,15 @@ class VenueEvent {
   final String title;
   final String description;
   final String venueId;
+  final String? venueName;
   final DateTime startTime;
   final DateTime endTime;
   final String category;
+  final String? sourceUrl;
   final String? registrationUrl;
   final String? imageUrl;
   final String dataSource;
+  final bool isVerified;
   final bool isSampleData;
 
   bool isHappeningAt(DateTime instant) =>
@@ -34,17 +51,28 @@ class VenueEvent {
 
   bool isUpcomingAt(DateTime instant) => instant.isBefore(startTime);
 
+  bool isEndedAt(DateTime instant) => instant.isAfter(endTime);
+
+  EventStatus statusAt(DateTime instant) {
+    if (isUpcomingAt(instant)) return EventStatus.upcoming;
+    if (isEndedAt(instant)) return EventStatus.ended;
+    return EventStatus.active;
+  }
+
   Map<String, dynamic> toJson() => <String, dynamic>{
         'id': id,
         'title': title,
         'description': description,
         'venueId': venueId,
+        'venueName': venueName,
         'startTime': startTime.toIso8601String(),
         'endTime': endTime.toIso8601String(),
         'category': category,
+        'sourceUrl': sourceUrl,
         'registrationUrl': registrationUrl,
         'imageUrl': imageUrl,
         'dataSource': dataSource,
+        'isVerified': isVerified,
         'isSampleData': isSampleData,
       };
 
@@ -78,12 +106,15 @@ class VenueEvent {
       title: title,
       description: description,
       venueId: venueId,
+      venueName: json['venueName'] as String?,
       startTime: start,
       endTime: end,
       category: category,
+      sourceUrl: json['sourceUrl'] as String?,
       registrationUrl: json['registrationUrl'] as String?,
       imageUrl: json['imageUrl'] as String?,
       dataSource: dataSource,
+      isVerified: (json['isVerified'] as bool?) ?? false,
       isSampleData: (json['isSampleData'] as bool?) ?? false,
     );
   }

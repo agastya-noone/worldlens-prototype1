@@ -7,9 +7,11 @@ import 'package:material_ui/material_ui.dart';
 import '../camera/camera_session_controller.dart';
 import '../config/worldlens_config.dart';
 import '../data/app_state.dart';
+import '../places/current_venue_resolver.dart';
 import '../places/directional_engine.dart';
 import '../places/geo_math.dart';
 import '../places/nearby_places_controller.dart';
+import '../repositories/event_repository.dart';
 import '../sensors/compass_session_controller.dart';
 import '../sensors/location_session_controller.dart';
 import '../theme/worldlens_colors.dart';
@@ -17,6 +19,7 @@ import '../theme/worldlens_theme.dart';
 import '../widgets/brand_mark.dart';
 import '../widgets/camera_directional_overlay.dart';
 import '../widgets/camera_sensor_hud.dart';
+import '../widgets/camera_venue_banner.dart';
 import '../widgets/camera_viewfinder_overlay.dart';
 import '../widgets/nearby_place_sheet.dart';
 
@@ -53,6 +56,8 @@ class _CameraScreenState extends State<CameraScreen>
   late LocationSessionController _location;
   late final CompassSessionController _compass;
   NearbyPlacesController? _nearbyPlaces;
+  CurrentVenueResolver _currentVenueResolver = const CurrentVenueResolver();
+  EventRepository _eventRepository = const UnconnectedEventRepository();
   double _horizontalFov = WorldLensConfig.defaultHorizontalFovDegrees;
   late final bool _ownsSession;
   bool _ownsLocation = false;
@@ -102,6 +107,10 @@ class _CameraScreenState extends State<CameraScreen>
 
     _nearbyPlaces =
         widget.nearbyPlacesController ?? sharedScope?.nearbyPlacesController;
+    _currentVenueResolver =
+        sharedScope?.currentVenueResolver ?? const CurrentVenueResolver();
+    _eventRepository =
+        sharedScope?.eventRepository ?? const UnconnectedEventRepository();
     _horizontalFov = sharedScope?.preferences.directionalFovDegrees ??
         WorldLensConfig.defaultHorizontalFovDegrees;
 
@@ -249,6 +258,26 @@ class _CameraScreenState extends State<CameraScreen>
                     ),
                   ),
                 ),
+
+                // Current recognized venue banner (geofence fallback or
+                // confirmed on-device signage match) + active verified event
+                if (showPreview)
+                  CameraVenueBanner(
+                    locationController: _location,
+                    currentVenueResolver: _currentVenueResolver,
+                    eventRepository: _eventRepository,
+                    onTapVenue: (match) {
+                      final pos = _location.position;
+                      if (pos == null) return;
+                      showNearbyPlaceDetailSheet(
+                        context,
+                        match.venue.toNearbyPlace(
+                          userLatitude: pos.latitude,
+                          userLongitude: pos.longitude,
+                        ),
+                      );
+                    },
+                  ),
 
                 if (showPreview &&
                     _nearbyPlaces != null &&

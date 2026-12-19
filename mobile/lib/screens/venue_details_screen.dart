@@ -12,6 +12,7 @@ import '../places/venue_intelligence_repository.dart';
 import '../theme/worldlens_colors.dart';
 import '../theme/worldlens_theme.dart';
 import '../widgets/nearby_place_icon.dart';
+import '../widgets/verified_event_card.dart';
 
 /// Dedicated full-screen venue details experience displaying verified provider
 /// data, saved-venue bookmarking, external navigation, and honest events/offers
@@ -248,13 +249,38 @@ class _VenueDetailsScreenState extends State<VenueDetailsScreen> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(
-                                      place.rawCategoryLabel,
-                                      style: WorldLensTypography.mono(
-                                        size: 11,
-                                        weight: FontWeight.w500,
-                                        color: WorldLensColors.limePulse,
-                                      ),
+                                    Row(
+                                      children: [
+                                        Flexible(
+                                          child: Text(
+                                            place.rawCategoryLabel,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: WorldLensTypography.mono(
+                                              size: 11,
+                                              weight: FontWeight.w500,
+                                              color: WorldLensColors.limePulse,
+                                            ),
+                                          ),
+                                        ),
+                                        if (place.isVerified) ...[
+                                          const SizedBox(width: 8),
+                                          const Icon(
+                                            LucideIcons.badgeCheck,
+                                            size: 13,
+                                            color: WorldLensColors.limePulse,
+                                          ),
+                                          const SizedBox(width: 3),
+                                          Text(
+                                            'Verified',
+                                            style: WorldLensTypography.body(
+                                              size: 10,
+                                              weight: FontWeight.w600,
+                                              color: WorldLensColors.warmWhite,
+                                            ),
+                                          ),
+                                        ],
+                                      ],
                                     ),
                                     const SizedBox(height: 4),
                                     Text(
@@ -421,11 +447,12 @@ class _VenueDetailsScreenState extends State<VenueDetailsScreen> {
                     _IntelligenceSection(
                       loading: _loadingIntelligence,
                       snapshot: _intelligence,
+                      onOpenEventSource: (url) => launcher.openWebsite(url),
                     ),
                     const SizedBox(height: 18),
 
                     Text(
-                      'Data © ${place.sourceAttribution} contributors · Verified provider fields only.',
+                      'Source: ${place.sourceAttribution} · Verified provider fields only.',
                       style: WorldLensTypography.body(
                         size: 11,
                         color: WorldLensColors.muted,
@@ -506,10 +533,12 @@ class _IntelligenceSection extends StatelessWidget {
   const _IntelligenceSection({
     required this.loading,
     required this.snapshot,
+    this.onOpenEventSource,
   });
 
   final bool loading;
   final VenueIntelligenceSnapshot? snapshot;
+  final ValueChanged<String>? onOpenEventSource;
 
   @override
   Widget build(BuildContext context) {
@@ -606,7 +635,12 @@ class _IntelligenceSection extends StatelessWidget {
     return Column(
       children: [
         for (final event in events) ...[
-          _VenueEventTile(event: event),
+          VerifiedEventCard(
+            event: event,
+            onOpenSource: event.sourceUrl != null && onOpenEventSource != null
+                ? () => onOpenEventSource!(event.sourceUrl!)
+                : null,
+          ),
           const SizedBox(height: 10),
         ],
         for (final offer in offers) ...[
@@ -614,54 +648,6 @@ class _IntelligenceSection extends StatelessWidget {
           const SizedBox(height: 10),
         ],
       ],
-    );
-  }
-}
-
-class _VenueEventTile extends StatelessWidget {
-  const _VenueEventTile({required this.event});
-
-  final VenueEvent event;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: WorldLensColors.charcoal,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: WorldLensColors.borderDefault),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            event.isSampleData
-                ? 'SAMPLE · ${event.category}'
-                : '${event.category} · ${event.dataSource}',
-            style: WorldLensTypography.mono(
-              size: 10,
-              color: WorldLensColors.limePulse,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            event.title,
-            style: WorldLensTypography.display(
-              size: 15,
-              weight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            event.description,
-            style: WorldLensTypography.body(
-              size: 12,
-              color: WorldLensColors.stone,
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

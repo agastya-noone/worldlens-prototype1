@@ -9,6 +9,13 @@ abstract final class WorldLensConfig {
     defaultValue: 'https://overpass-api.de/api/interpreter',
   );
 
+  /// Bounded list of alternative public Overpass API mirrors used sequentially
+  /// if the primary endpoint times out or returns a transient server error.
+  static const List<String> overpassFallbackEndpoints = [
+    'https://overpass.kumi.systems/api/interpreter',
+    'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
+  ];
+
   static const String serverpodApiUrl = String.fromEnvironment(
     'WORLDLENS_API_URL',
     defaultValue: '',

@@ -26,6 +26,8 @@ IconData iconForPlaceCategory(NearbyPlaceCategory category) {
       return LucideIcons.trees;
     case NearbyPlaceCategory.attraction:
       return LucideIcons.landmark;
+    case NearbyPlaceCategory.education:
+      return LucideIcons.graduationCap;
     case NearbyPlaceCategory.other:
       return LucideIcons.mapPin;
   }
