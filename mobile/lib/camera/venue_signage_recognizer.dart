@@ -20,6 +20,7 @@ class SignageRecognitionResult {
     required this.confidence,
     this.distanceMeters,
     this.bearingDegrees,
+    this.source = 'local_verified',
   });
 
   final VerifiedVenueRecord venue;
@@ -34,6 +35,7 @@ class SignageRecognitionResult {
 
   /// Optional supporting compass bearing from the device's current GPS position.
   final double? bearingDegrees;
+  final String source;
 }
 
 /// Pure on-device venue signage matcher combining normalized alias matching,
@@ -122,13 +124,17 @@ class VenueSignageMatcher {
     if (normalizedText.length < 3) return null;
 
     final paddedText = ' $normalizedText ';
-    final textTokens =
-        normalizedText.split(' ').where((t) => t.isNotEmpty).toList();
+    final textTokens = normalizedText
+        .split(' ')
+        .where((t) => t.isNotEmpty)
+        .toList();
     final textTokenSet = textTokens.toSet();
     final foldedText = _foldOcrConfusions(normalizedText);
     final paddedFoldedText = ' $foldedText ';
-    final foldedTextTokenSet =
-        foldedText.split(' ').where((t) => t.isNotEmpty).toSet();
+    final foldedTextTokenSet = foldedText
+        .split(' ')
+        .where((t) => t.isNotEmpty)
+        .toSet();
 
     final venueCandidates = <_VenueCandidateScore>[];
 
@@ -207,8 +213,9 @@ class VenueSignageMatcher {
     return SignageRecognitionResult(
       venue: top.venue,
       matchedAlias: top.alias,
-      rawTextSnippet:
-          snippet.length > 100 ? '${snippet.substring(0, 100)}…' : snippet,
+      rawTextSnippet: snippet.length > 100
+          ? '${snippet.substring(0, 100)}…'
+          : snippet,
       confidence: top.score.clamp(0.0, 1.0),
       distanceMeters: distance,
       bearingDegrees: bearing,
@@ -222,8 +229,10 @@ class VenueSignageMatcher {
     required String foldedText,
     required Set<String> foldedTextTokenSet,
   }) {
-    final aliasTokens =
-        normalizedAlias.split(' ').where((t) => t.isNotEmpty).toList();
+    final aliasTokens = normalizedAlias
+        .split(' ')
+        .where((t) => t.isNotEmpty)
+        .toList();
     if (aliasTokens.isEmpty) return 0.0;
 
     final distinctiveTokens = aliasTokens
@@ -421,6 +430,7 @@ class ThrottledSignageScanner {
 
   DateTime? _lastScanAt;
   bool _isScanning = false;
+  String? lastText;
 
   bool get isAvailable => backend.isAvailable;
   bool get isScanning => _isScanning;
@@ -446,9 +456,11 @@ class ThrottledSignageScanner {
     if (!bypassThrottle && !canScanNow) return null;
 
     _isScanning = true;
+    lastText = null;
     _lastScanAt = _clock();
     try {
       final text = await backend.recognizeTextFromFile(filePath);
+      lastText = text;
       if (text == null || text.trim().isEmpty) return null;
       return matcher.match(text: text, location: location);
     } catch (_) {

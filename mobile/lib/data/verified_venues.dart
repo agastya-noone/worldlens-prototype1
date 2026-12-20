@@ -20,6 +20,7 @@ class VerifiedVenueRecord {
     this.address,
     this.description,
     this.sourceAttribution = 'OpenStreetMap & Official Venue Record',
+    this.isVerified = true,
   });
 
   /// Canonical venue ID (e.g. `osm:way:738246507`).
@@ -38,6 +39,7 @@ class VerifiedVenueRecord {
   final String? address;
   final String? description;
   final String sourceAttribution;
+  final bool isVerified;
 
   /// All OSM IDs (canonical + linked buildings such as auditoriums) that belong
   /// to this venue identity.
@@ -78,7 +80,7 @@ class VerifiedVenueRecord {
       website: website,
       sourceAttribution: sourceAttribution,
       aliases: aliases,
-      isVerified: true,
+      isVerified: isVerified,
     );
   }
 }
@@ -111,8 +113,7 @@ class VerifiedVenueCatalog {
     linkedOsmIds: [cmrtcCanonicalId, cmrtcAuditoriumId],
     website: 'https://cmrtc.ac.in/',
     address: 'Kandlakoya, Medchal Road, Hyderabad, Telangana',
-    description:
-        'Engineering college campus in Kandlakoya, Hyderabad. Verified campus identity linked with OpenStreetMap way 738246507 and auditorium way 738247041.',
+    description: 'Engineering college campus in Kandlakoya, Hyderabad. Verified campus identity linked with OpenStreetMap way 738246507 and auditorium way 738247041.',
     aliases: [
       'CMR Technical Campus',
       'CMRTC',
@@ -182,8 +183,7 @@ class VerifiedVenueCatalog {
     longitude: 78.3850,
     geofenceRadiusMeters: 250.0,
     website: 'https://www.vnrvjiet.ac.in',
-    address:
-        'Vignana Jyothi Nagar, Pragathi Nagar, Nizampet (S.O.), Bachupally, Hyderabad, Telangana 500090, India',
+    address: 'Vignana Jyothi Nagar, Pragathi Nagar, Nizampet (S.O.), Bachupally, Hyderabad, Telangana 500090, India',
     description:
         'Autonomous engineering institute located in Bachupally, Hyderabad.',
     aliases: [
@@ -207,13 +207,8 @@ class VerifiedVenueCatalog {
     geofenceRadiusMeters: 500.0,
     website: 'https://www.iitb.ac.in',
     address: 'Powai, Mumbai, Maharashtra, India',
-    description:
-        'Public research university and institute of technology in Powai, Mumbai.',
-    aliases: [
-      'IITB',
-      'IIT Bombay',
-      'Indian Institute of Technology Bombay',
-    ],
+    description: 'Public research university and institute of technology in Powai, Mumbai.',
+    aliases: ['IITB', 'IIT Bombay', 'Indian Institute of Technology Bombay'],
     sourceAttribution: 'Official Campus Record (iitb.ac.in)',
   );
 

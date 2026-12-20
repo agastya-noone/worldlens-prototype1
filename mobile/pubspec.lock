@@ -17,6 +17,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.13.1"
+  backend_client:
+    dependency: "direct main"
+    description:
+      path: "../backend/backend_client"
+      relative: true
+    source: path
+    version: "0.0.0"
   boolean_selector:
     dependency: transitive
     description:
@@ -589,6 +596,38 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.1.1"
+  serverpod_auth_core_client:
+    dependency: transitive
+    description:
+      name: serverpod_auth_core_client
+      sha256: "9afc96b7aca2fbc1c4592624736ed56d2f6a9683bc0d2e21bef4637e7b5939d7"
+      url: "https://pub.dev"
+    source: hosted
+    version: "4.2.0"
+  serverpod_auth_idp_client:
+    dependency: transitive
+    description:
+      name: serverpod_auth_idp_client
+      sha256: "52e00cd6ece2ee7285bf39b2efa93cfa5732fde66bb63cde6fd8c8a2e32fcf09"
+      url: "https://pub.dev"
+    source: hosted
+    version: "4.2.0"
+  serverpod_client:
+    dependency: transitive
+    description:
+      name: serverpod_client
+      sha256: a68459c844cb2e6b46c33c2980fbab1ab000fe0df14c870467e45981c918a18d
+      url: "https://pub.dev"
+    source: hosted
+    version: "4.2.0"
+  serverpod_serialization:
+    dependency: transitive
+    description:
+      name: serverpod_serialization
+      sha256: de812e8dae9824056e4cc8d7bd2906022546776c47eeb32d15b19570423201c5
+      url: "https://pub.dev"
+    source: hosted
+    version: "4.2.0"
   shared_preferences:
     dependency: "direct main"
     description:
@@ -810,6 +849,22 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.1.2"
+  web_socket:
+    dependency: transitive
+    description:
+      name: web_socket
+      sha256: "34d64019aa8e36bf9842ac014bb5d2f5586ca73df5e4d9bf5c936975cae6982c"
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.0.1"
+  web_socket_channel:
+    dependency: transitive
+    description:
+      name: web_socket_channel
+      sha256: d645757fb0f4773d602444000a8131ff5d48c9e47adfe9772652dd1a4f2d45c8
+      url: "https://pub.dev"
+    source: hosted
+    version: "3.0.3"
   xdg_directories:
     dependency: transitive
     description:

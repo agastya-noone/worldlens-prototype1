@@ -17,25 +17,25 @@ import 'package:worldlens/widgets/community_reviews_section.dart';
 
 class _FakeBackendGateway implements WorldLensBackendGateway {
   _FakeBackendGateway({
-    this.isConnected = true,
     this.warmupHandler,
     this.intelligenceHandler,
     this.submitHandler,
   });
 
   @override
-  final bool isConnected;
+  final bool isConnected = true;
 
   final Future<void> Function()? warmupHandler;
   final Future<RemoteVenueIntelligencePayload?> Function(String key)?
-      intelligenceHandler;
+  intelligenceHandler;
   final Future<ReviewSubmitOutcome> Function({
     required String venueKey,
     required String reviewerName,
     required int rating,
     required String reviewText,
     required String clientSubmissionId,
-  })? submitHandler;
+  })?
+  submitHandler;
 
   final List<String> submittedIds = [];
   int warmupCalls = 0;
@@ -126,110 +126,58 @@ void main() {
       expect(WorldLensConfig.backendReadTimeout, const Duration(seconds: 3));
     });
 
-    test('2 & 3. warmup runs non-blocking and swallows errors safely', () async {
-      final gate = Completer<void>();
-      final gateway = _FakeBackendGateway(
-        warmupHandler: () async {
-          await gate.future;
-          throw Exception('Cold start failed');
-        },
-      );
-      final service = WorldLensBackendService(gateway: gateway);
-      addTearDown(service.dispose);
-
-      // Returns immediately without blocking UI startup.
-      service.startWarmupInBackground();
-      service.startWarmupInBackground(); // Duplicate ignored.
-      expect(service.warmupStarted, isTrue);
-      expect(gateway.warmupCalls, 1);
-
-      gate.complete();
-      await Future<void>.delayed(Duration.zero);
-      expect(service.isReady, isFalse);
-    });
-
-    test('4. returns live remote venue intelligence and reviews on success',
-        () async {
-      final gateway = _FakeBackendGateway(
-        intelligenceHandler: (key) async => RemoteVenueIntelligencePayload(
-          venueKey: key,
-          reviewAggregate: CommunityReviewAggregate(
-            venueKey: key,
-            reviewCount: 2,
-            averageRating: 4.5,
-            reviews: [
-              CommunityReview(
-                id: 1,
-                venueKey: key,
-                reviewerName: 'Kiran',
-                rating: 5,
-                reviewText: 'Awesome campus.',
-                clientSubmissionId: 'id-1',
-                createdAt: DateTime.utc(2026, 12, 20),
-              ),
-            ],
-          ),
-        ),
-      );
-      final service = WorldLensBackendService(gateway: gateway);
-      addTearDown(service.dispose);
-
-      final repo = FallbackVenueIntelligenceRepository(
-        localRepository: CompositeVenueIntelligenceRepository(
-          eventRepository: VerifiedCuratedEventRepository(),
-          offerRepository: const UnconnectedOfferRepository(),
-        ),
-        backendService: service,
-      );
-
-      final snap =
-          await repo.fetchForVenue(VerifiedVenueCatalog.cmrtcCanonicalId);
-      expect(snap.providerConnected, isTrue);
-      expect(snap.reviewAggregate?.reviewCount, 2);
-      expect(snap.reviewAggregate?.averageRating, 4.5);
-      // 9. Empty remote events preserve local verified YUGMORA '26 event!
-      expect(snap.events.single.title, "YUGMORA '26");
-    });
-
-    test('5. strict timeout falls back cleanly to local verified data',
-        () async {
-      final gateway = _FakeBackendGateway(
-        intelligenceHandler: (key) async {
-          await Future<void>.delayed(const Duration(milliseconds: 250));
-          return RemoteVenueIntelligencePayload(venueKey: key);
-        },
-      );
-      final service = WorldLensBackendService(
-        gateway: gateway,
-        readTimeout: const Duration(milliseconds: 30),
-      );
-      addTearDown(service.dispose);
-
-      final repo = FallbackVenueIntelligenceRepository(
-        localRepository: CompositeVenueIntelligenceRepository(
-          eventRepository: VerifiedCuratedEventRepository(),
-          offerRepository: const UnconnectedOfferRepository(),
-        ),
-        backendService: service,
-      );
-
-      final snap =
-          await repo.fetchForVenue(VerifiedVenueCatalog.cmrtcCanonicalId);
-      expect(snap.events.single.title, "YUGMORA '26");
-      expect(snap.reviewAggregate, isNull);
-    });
-
-    test('6, 7 & 8. network, server, and protocol errors fall back silently',
-        () async {
-      for (final err in <Object>[
-        Exception('Network offline'),
-        StateError('HTTP 500'),
-        const FormatException('Bad protocol payload'),
-      ]) {
+    test(
+      '2 & 3. warmup runs non-blocking and swallows errors safely',
+      () async {
+        final gate = Completer<void>();
         final gateway = _FakeBackendGateway(
-          intelligenceHandler: (_) async => throw err,
+          warmupHandler: () async {
+            await gate.future;
+            throw Exception('Cold start failed');
+          },
         );
         final service = WorldLensBackendService(gateway: gateway);
+        addTearDown(service.dispose);
+
+        // Returns immediately without blocking UI startup.
+        service.startWarmupInBackground();
+        service.startWarmupInBackground(); // Duplicate ignored.
+        expect(service.warmupStarted, isTrue);
+        expect(gateway.warmupCalls, 1);
+
+        gate.complete();
+        await Future<void>.delayed(Duration.zero);
+        expect(service.isReady, isFalse);
+      },
+    );
+
+    test(
+      '4. returns live remote venue intelligence and reviews on success',
+      () async {
+        final gateway = _FakeBackendGateway(
+          intelligenceHandler: (key) async => RemoteVenueIntelligencePayload(
+            venueKey: key,
+            reviewAggregate: CommunityReviewAggregate(
+              venueKey: key,
+              reviewCount: 2,
+              averageRating: 4.5,
+              reviews: [
+                CommunityReview(
+                  id: 1,
+                  venueKey: key,
+                  reviewerName: 'Kiran',
+                  rating: 5,
+                  reviewText: 'Awesome campus.',
+                  clientSubmissionId: 'id-1',
+                  createdAt: DateTime.utc(2026, 12, 20),
+                ),
+              ],
+            ),
+          ),
+        );
+        final service = WorldLensBackendService(gateway: gateway);
+        addTearDown(service.dispose);
+
         final repo = FallbackVenueIntelligenceRepository(
           localRepository: CompositeVenueIntelligenceRepository(
             eventRepository: VerifiedCuratedEventRepository(),
@@ -238,49 +186,112 @@ void main() {
           backendService: service,
         );
 
-        final snap =
-            await repo.fetchForVenue(VerifiedVenueCatalog.cmrtcCanonicalId);
+        final snap = await repo.fetchForVenue(
+          VerifiedVenueCatalog.cmrtcCanonicalId,
+        );
+        expect(snap.providerConnected, isTrue);
+        expect(snap.reviewAggregate?.reviewCount, 2);
+        expect(snap.reviewAggregate?.averageRating, 4.5);
+        // 9. Empty remote events preserve local verified YUGMORA '26 event!
         expect(snap.events.single.title, "YUGMORA '26");
-        service.dispose();
-      }
-    });
+      },
+    );
 
     test(
-        '13, 14, 15, 16 & 17. failed review stays pending and retry reuses exact clientSubmissionId',
-        () async {
+      '5. strict timeout falls back cleanly to local verified data',
+      () async {
+        final gateway = _FakeBackendGateway(
+          intelligenceHandler: (key) async {
+            await Future<void>.delayed(const Duration(milliseconds: 250));
+            return RemoteVenueIntelligencePayload(venueKey: key);
+          },
+        );
+        final service = WorldLensBackendService(
+          gateway: gateway,
+          readTimeout: const Duration(milliseconds: 30),
+        );
+        addTearDown(service.dispose);
+
+        final repo = FallbackVenueIntelligenceRepository(
+          localRepository: CompositeVenueIntelligenceRepository(
+            eventRepository: VerifiedCuratedEventRepository(),
+            offerRepository: const UnconnectedOfferRepository(),
+          ),
+          backendService: service,
+        );
+
+        final snap = await repo.fetchForVenue(
+          VerifiedVenueCatalog.cmrtcCanonicalId,
+        );
+        expect(snap.events.single.title, "YUGMORA '26");
+        expect(snap.reviewAggregate, isNull);
+      },
+    );
+
+    test(
+      '6, 7 & 8. network, server, and protocol errors fall back silently',
+      () async {
+        for (final err in <Object>[
+          Exception('Network offline'),
+          StateError('HTTP 500'),
+          const FormatException('Bad protocol payload'),
+        ]) {
+          final gateway = _FakeBackendGateway(
+            intelligenceHandler: (_) async => throw err,
+          );
+          final service = WorldLensBackendService(gateway: gateway);
+          final repo = FallbackVenueIntelligenceRepository(
+            localRepository: CompositeVenueIntelligenceRepository(
+              eventRepository: VerifiedCuratedEventRepository(),
+              offerRepository: const UnconnectedOfferRepository(),
+            ),
+            backendService: service,
+          );
+
+          final snap = await repo.fetchForVenue(
+            VerifiedVenueCatalog.cmrtcCanonicalId,
+          );
+          expect(snap.events.single.title, "YUGMORA '26");
+          service.dispose();
+        }
+      },
+    );
+
+    test('13, 14, 15, 16 & 17. failed review stays pending and retry reuses exact clientSubmissionId', () async {
       var failNext = true;
       final publishedIds = <String>{};
       final gateway = _FakeBackendGateway(
-        submitHandler: ({
-          required String venueKey,
-          required String reviewerName,
-          required int rating,
-          required String reviewText,
-          required String clientSubmissionId,
-        }) async {
-          if (failNext) {
-            throw Exception('Offline');
-          }
-          publishedIds.add(clientSubmissionId);
-          return ReviewSubmitOutcome(
-            review: CommunityReview(
-              id: 7,
-              venueKey: venueKey,
-              reviewerName: reviewerName,
-              rating: rating,
-              reviewText: reviewText,
-              clientSubmissionId: clientSubmissionId,
-              createdAt: DateTime.utc(2026, 12, 20),
-              isPendingSync: false,
-            ),
-            published: true,
-            aggregate: CommunityReviewAggregate(
-              venueKey: venueKey,
-              reviewCount: publishedIds.length,
-              averageRating: rating.toDouble(),
-            ),
-          );
-        },
+        submitHandler:
+            ({
+              required String venueKey,
+              required String reviewerName,
+              required int rating,
+              required String reviewText,
+              required String clientSubmissionId,
+            }) async {
+              if (failNext) {
+                throw Exception('Offline');
+              }
+              publishedIds.add(clientSubmissionId);
+              return ReviewSubmitOutcome(
+                review: CommunityReview(
+                  id: 7,
+                  venueKey: venueKey,
+                  reviewerName: reviewerName,
+                  rating: rating,
+                  reviewText: reviewText,
+                  clientSubmissionId: clientSubmissionId,
+                  createdAt: DateTime.utc(2026, 12, 20),
+                  isPendingSync: false,
+                ),
+                published: true,
+                aggregate: CommunityReviewAggregate(
+                  venueKey: venueKey,
+                  reviewCount: publishedIds.length,
+                  averageRating: rating.toDouble(),
+                ),
+              );
+            },
       );
       final service = WorldLensBackendService(gateway: gateway);
       addTearDown(service.dispose);
@@ -296,8 +307,9 @@ void main() {
       expect(failed.published, isFalse);
       expect(failed.errorMessage, 'Pending sync — not yet published');
 
-      final pendingList = await service.pendingQueue
-          .forVenue(VerifiedVenueCatalog.cbitCanonicalId);
+      final pendingList = await service.pendingQueue.forVenue(
+        VerifiedVenueCatalog.cbitCanonicalId,
+      );
       expect(pendingList.single.clientSubmissionId, submissionId);
       expect(pendingList.single.isPendingSync, isTrue);
 
@@ -308,35 +320,38 @@ void main() {
       expect(gateway.submittedIds, [submissionId, submissionId]);
       expect(publishedIds.length, 1);
 
-      final afterRetry = await service.pendingQueue
-          .forVenue(VerifiedVenueCatalog.cbitCanonicalId);
+      final afterRetry = await service.pendingQueue.forVenue(
+        VerifiedVenueCatalog.cbitCanonicalId,
+      );
       expect(afterRetry, isEmpty);
     });
 
-    testWidgets('18. CommunityReviewsSection shows honest empty state and real data',
-        (WidgetTester tester) async {
-      final service = WorldLensBackendService();
-      addTearDown(service.dispose);
+    testWidgets(
+      '18. CommunityReviewsSection shows honest empty state and real data',
+      (WidgetTester tester) async {
+        final service = WorldLensBackendService();
+        addTearDown(service.dispose);
 
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: WorldLensTheme.dark,
-          home: Scaffold(
-            body: SingleChildScrollView(
-              child: CommunityReviewsSection(
-                venueKey: VerifiedVenueCatalog.cbitCanonicalId,
-                backendService: service,
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: WorldLensTheme.dark,
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: CommunityReviewsSection(
+                  venueKey: VerifiedVenueCatalog.cbitCanonicalId,
+                  backendService: service,
+                ),
               ),
             ),
           ),
-        ),
-      );
-      await tester.pump();
+        );
+        await tester.pump();
 
-      expect(find.text('Community reviews'), findsOneWidget);
-      expect(find.text('No community reviews yet'), findsOneWidget);
-      expect(find.textContaining('/ 5'), findsNothing);
-    });
+        expect(find.text('Community reviews'), findsOneWidget);
+        expect(find.text('No community reviews yet'), findsOneWidget);
+        expect(find.textContaining('/ 5'), findsNothing);
+      },
+    );
 
     test('syncVenueEventsWithTimeout caps live scrape sync safely', () async {
       final slowGateway = _SlowSyncGateway();
@@ -352,45 +367,47 @@ void main() {
     });
 
     testWidgets(
-        'VenueDetailsScreen shows sync error message and keeps YUGMORA \'26 visible',
-        (WidgetTester tester) async {
-      final failingSyncService = WorldLensBackendService(
-        gateway: _FailingSyncGateway(),
-      );
-      addTearDown(failingSyncService.dispose);
+      'VenueDetailsScreen shows sync error message and keeps YUGMORA \'26 visible',
+      (WidgetTester tester) async {
+        final failingSyncService = WorldLensBackendService(
+          gateway: _FailingSyncGateway(),
+        );
+        addTearDown(failingSyncService.dispose);
 
-      final place = VerifiedVenueCatalog.cmrTechnicalCampus.toNearbyPlace(
-        userLatitude: 17.59713,
-        userLongitude: 78.48622,
-      );
-      final intelRepo = CompositeVenueIntelligenceRepository(
-        eventRepository: VerifiedCuratedEventRepository(),
-        offerRepository: const UnconnectedOfferRepository(),
-      );
+        final place = VerifiedVenueCatalog.cmrTechnicalCampus.toNearbyPlace(
+          userLatitude: 17.59713,
+          userLongitude: 78.48622,
+        );
+        final intelRepo = CompositeVenueIntelligenceRepository(
+          eventRepository: VerifiedCuratedEventRepository(),
+          offerRepository: const UnconnectedOfferRepository(),
+        );
 
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: WorldLensTheme.dark,
-          home: VenueDetailsScreen(
-            place: place,
-            intelligenceRepository: intelRepo,
-            backendService: failingSyncService,
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: WorldLensTheme.dark,
+            home: VenueDetailsScreen(
+              place: place,
+              intelligenceRepository: intelRepo,
+              backendService: failingSyncService,
+            ),
           ),
-        ),
-      );
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 200));
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
 
-      expect(find.text("YUGMORA '26"), findsOneWidget);
-      expect(find.text('Refresh Live Events'), findsOneWidget);
+        expect(find.text("YUGMORA '26"), findsOneWidget);
+        expect(find.text('Refresh Live Events'), findsOneWidget);
 
-      await tester.tap(find.text('Refresh Live Events'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 200));
+        await tester.ensureVisible(find.text('Refresh Live Events'));
+        await tester.tap(find.text('Refresh Live Events'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
 
-      expect(find.textContaining('Could not sync'), findsOneWidget);
-      expect(find.text("YUGMORA '26"), findsOneWidget);
-    });
+        expect(find.textContaining('Could not sync'), findsOneWidget);
+        expect(find.text("YUGMORA '26"), findsOneWidget);
+      },
+    );
   });
 }
 

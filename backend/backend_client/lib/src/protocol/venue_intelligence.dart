@@ -12,6 +12,7 @@
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'package:backend_client/src/protocol/protocol.dart' as _i4cn93tr;
 import 'package:serverpod_client/serverpod_client.dart' as _isc;
+import 'sourced_review.dart' as _ihz4oik8;
 import 'venue.dart' as _in4rmfby;
 import 'venue_event.dart' as _i40f1a7v;
 import 'venue_offer.dart' as _iiebe2f9;
@@ -27,6 +28,9 @@ abstract class VenueIntelligence
     this.averageRating,
     required this.recentReviews,
     required this.reviewLabel,
+    this.googleRating,
+    this.googleReviewCount,
+    this.sourcedReviews,
   });
 
   factory VenueIntelligence({
@@ -37,6 +41,9 @@ abstract class VenueIntelligence
     double? averageRating,
     required List<_i9igsiio.VenueReview> recentReviews,
     required String reviewLabel,
+    double? googleRating,
+    int? googleReviewCount,
+    List<_ihz4oik8.SourcedReview>? sourcedReviews,
   }) = _VenueIntelligenceImpl;
 
   factory VenueIntelligence.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -59,6 +66,13 @@ abstract class VenueIntelligence
             jsonSerialization['recentReviews'],
           ),
       reviewLabel: jsonSerialization['reviewLabel'] as String,
+      googleRating: (jsonSerialization['googleRating'] as num?)?.toDouble(),
+      googleReviewCount: jsonSerialization['googleReviewCount'] as int?,
+      sourcedReviews: jsonSerialization['sourcedReviews'] == null
+          ? null
+          : _i4cn93tr.Protocol().deserialize<List<_ihz4oik8.SourcedReview>>(
+              jsonSerialization['sourcedReviews'],
+            ),
     );
   }
 
@@ -76,6 +90,12 @@ abstract class VenueIntelligence
 
   String reviewLabel;
 
+  double? googleRating;
+
+  int? googleReviewCount;
+
+  List<_ihz4oik8.SourcedReview>? sourcedReviews;
+
   /// Returns a shallow copy of this [VenueIntelligence]
   /// with some or all fields replaced by the given arguments.
   @_isc.useResult
@@ -87,6 +107,10 @@ abstract class VenueIntelligence
     double? averageRating,
     List<_i9igsiio.VenueReview>? recentReviews,
     String? reviewLabel,
+    double? googleRating,
+    int? googleReviewCount,
+    List<_ihz4oik8.SourcedReview>? sourcedReviews =
+        const _isc.$UndefinedList<_ihz4oik8.SourcedReview>(),
   });
   @override
   Map<String, dynamic> toJson() {
@@ -99,6 +123,12 @@ abstract class VenueIntelligence
       if (averageRating != null) 'averageRating': averageRating,
       'recentReviews': recentReviews.toJson(valueToJson: (v) => v.toJson()),
       'reviewLabel': reviewLabel,
+      if (googleRating != null) 'googleRating': googleRating,
+      if (googleReviewCount != null) 'googleReviewCount': googleReviewCount,
+      if (sourcedReviews != null)
+        'sourcedReviews': sourcedReviews?.toJson(
+          valueToJson: (v) => v.toJson(),
+        ),
     };
   }
 
@@ -115,6 +145,12 @@ abstract class VenueIntelligence
         valueToJson: (v) => v.toJsonForProtocol(),
       ),
       'reviewLabel': reviewLabel,
+      if (googleRating != null) 'googleRating': googleRating,
+      if (googleReviewCount != null) 'googleReviewCount': googleReviewCount,
+      if (sourcedReviews != null)
+        'sourcedReviews': sourcedReviews?.toJson(
+          valueToJson: (v) => v.toJsonForProtocol(),
+        ),
     };
   }
 
@@ -140,6 +176,9 @@ class _VenueIntelligenceImpl extends VenueIntelligence {
     double? averageRating,
     required List<_i9igsiio.VenueReview> recentReviews,
     required String reviewLabel,
+    double? googleRating,
+    int? googleReviewCount,
+    List<_ihz4oik8.SourcedReview>? sourcedReviews,
   }) : super._(
          venue: venue,
          events: events,
@@ -148,6 +187,9 @@ class _VenueIntelligenceImpl extends VenueIntelligence {
          averageRating: averageRating,
          recentReviews: recentReviews,
          reviewLabel: reviewLabel,
+         googleRating: googleRating,
+         googleReviewCount: googleReviewCount,
+         sourcedReviews: sourcedReviews,
        );
 
   /// Returns a shallow copy of this [VenueIntelligence]
@@ -162,6 +204,10 @@ class _VenueIntelligenceImpl extends VenueIntelligence {
     Object? averageRating = _Undefined,
     List<_i9igsiio.VenueReview>? recentReviews,
     String? reviewLabel,
+    Object? googleRating = _Undefined,
+    Object? googleReviewCount = _Undefined,
+    List<_ihz4oik8.SourcedReview>? sourcedReviews =
+        const _isc.$UndefinedList<_ihz4oik8.SourcedReview>(),
   }) {
     return VenueIntelligence(
       venue: venue is _isc.UndefinedSentinel ? this.venue?.copyWith() : venue,
@@ -175,6 +221,13 @@ class _VenueIntelligenceImpl extends VenueIntelligence {
           recentReviews ??
           this.recentReviews.map((e0) => e0.copyWith()).toList(),
       reviewLabel: reviewLabel ?? this.reviewLabel,
+      googleRating: googleRating is double? ? googleRating : this.googleRating,
+      googleReviewCount: googleReviewCount is int?
+          ? googleReviewCount
+          : this.googleReviewCount,
+      sourcedReviews: sourcedReviews is _isc.UndefinedSentinel
+          ? this.sourcedReviews?.map((e0) => e0.copyWith()).toList()
+          : sourcedReviews,
     );
   }
 }

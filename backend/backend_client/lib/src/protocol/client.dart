@@ -453,6 +453,20 @@ class EndpointVenue extends _isc.EndpointRef {
   @override
   String get name => 'venue';
 
+  _ida.Future<_ipbt69j1.VenueResolutionResult> resolveFromOcr(
+    String ocrText, {
+    double? latitude,
+    double? longitude,
+  }) => caller.callServerEndpoint<_ipbt69j1.VenueResolutionResult>(
+    'venue',
+    'resolveFromOcr',
+    {
+      'ocrText': ocrText,
+      'latitude': latitude,
+      'longitude': longitude,
+    },
+  );
+
   /// Resolves an OCR-recognized building name or alias to a canonical venue
   /// using normalized, case-insensitive matching with ambiguity rejection.
   _ida.Future<_ipbt69j1.VenueResolutionResult> resolveVenue(String query) =>

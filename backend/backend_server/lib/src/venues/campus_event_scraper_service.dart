@@ -100,9 +100,9 @@ class CampusEventScraperService {
     this.maxConcurrentScrapes = 2,
     this.enforceSharedState = true,
     DateTime Function()? clock,
-  })  : _client = client ?? http.Client(),
-        _ownsClient = client == null,
-        _clock = clock ?? DateTime.now;
+  }) : _client = client ?? http.Client(),
+       _ownsClient = client == null,
+       _clock = clock ?? DateTime.now;
 
   static const String browserUserAgent =
       'Mozilla/5.0 (compatible; WorldLensBot/1.0; +https://worldlens-backend.serverpod.space/)';
@@ -336,11 +336,12 @@ class CampusEventScraperService {
             return CampusParseOutcome(
               status: 'redirectBlocked',
               errorMessage:
-                  'Too many redirects (>${maxRedirects}) from ${target.domainLabel}.',
+                  'Too many redirects (>$maxRedirects) from ${target.domainLabel}.',
             );
           }
           final nextUri = currentUri.resolve(location);
-          if (nextUri.scheme != 'https' || !target.isHostAllowed(nextUri.host)) {
+          if (nextUri.scheme != 'https' ||
+              !target.isHostAllowed(nextUri.host)) {
             return CampusParseOutcome(
               status: 'redirectBlocked',
               errorMessage:
@@ -360,9 +361,10 @@ class CampusEventScraperService {
           );
         }
 
-        final contentType =
-            (streamed.headers['content-type'] ?? '').toLowerCase();
-        final isHtml = contentType.isEmpty ||
+        final contentType = (streamed.headers['content-type'] ?? '')
+            .toLowerCase();
+        final isHtml =
+            contentType.isEmpty ||
             contentType.contains('text/html') ||
             contentType.contains('application/xhtml+xml');
         if (!isHtml) {
@@ -386,7 +388,7 @@ class CampusEventScraperService {
             return CampusParseOutcome(
               status: 'bodyTooLarge',
               errorMessage:
-                  'Response from ${target.domainLabel} exceeded ${maxResponseBytes} bytes.',
+                  'Response from ${target.domainLabel} exceeded $maxResponseBytes bytes.',
             );
           }
           bytes.addAll(chunk);
@@ -425,7 +427,9 @@ class CampusEventScraperService {
       throw TimeoutException(outcome.errorMessage ?? 'Request timed out');
     }
     if (outcome.status != 'ok' && outcome.status != 'empty') {
-      throw StateError(outcome.errorMessage ?? 'Scrape failed: ${outcome.status}');
+      throw StateError(
+        outcome.errorMessage ?? 'Scrape failed: ${outcome.status}',
+      );
     }
     return outcome.candidates;
   }
@@ -468,12 +472,13 @@ class CampusEventScraperService {
     final scriptCount = document.querySelectorAll('script').length;
     final visibleText = _cleanWhitespace(document.body?.text ?? '');
 
-    final hasSpaMount = document.querySelector('#root') != null ||
+    final hasSpaMount =
+        document.querySelector('#root') != null ||
         document.querySelector('#app') != null ||
         document.querySelector('#__next') != null;
     final mentionsEnableJs =
         lowerBody.contains('enable javascript') ||
-            lowerBody.contains('requires javascript');
+        lowerBody.contains('requires javascript');
 
     if (mentionsEnableJs && visibleText.length < 180) return true;
     if (hasSpaMount && scriptCount > 0 && visibleText.length < 80) return true;
@@ -541,8 +546,9 @@ class CampusEventScraperService {
       // (e.g. an individual <li> row), so undated links never inherit a date
       // from a sibling event inside a shared container <div>.
       final parent = anchor.parent;
-      final parentLinkCount =
-          parent == null ? 0 : parent.querySelectorAll('a').length;
+      final parentLinkCount = parent == null
+          ? 0
+          : parent.querySelectorAll('a').length;
       final contextText = parentLinkCount <= 1
           ? _cleanWhitespace(parent?.text ?? rawTitle)
           : rawTitle;
@@ -667,7 +673,7 @@ class CampusEventScraperService {
       return result;
     } finally {
       if (enforceSharedState) {
-        _inFlightByVenue.remove(target.venueKey);
+        unawaited(_inFlightByVenue.remove(target.venueKey));
         _activeScrapes = (_activeScrapes - 1).clamp(0, 999);
       }
     }
@@ -715,7 +721,8 @@ class CampusEventScraperService {
       VenueEvent? match;
       for (final row in existingRows) {
         final sameIdentity = row.identityKey == identityKey;
-        final sameUrl = row.sourceUrl != null &&
+        final sameUrl =
+            row.sourceUrl != null &&
             row.sourceUrl!.trim().toLowerCase() == candidateUrlLower;
         final sameTitle = _normalizeKey(row.title) == candidateNormTitle;
         if (sameIdentity || sameUrl || sameTitle) {
@@ -731,7 +738,8 @@ class CampusEventScraperService {
           continue;
         }
 
-        final changed = match.title != candidate.title ||
+        final changed =
+            match.title != candidate.title ||
             match.description != candidate.description ||
             match.sourceUrl != candidate.sourceUrl ||
             match.identityKey != identityKey ||
@@ -753,8 +761,7 @@ class CampusEventScraperService {
               startAt: candidate.hasVerifiedDate
                   ? candidate.startAt
                   : match.startAt,
-              endAt:
-                  candidate.hasVerifiedDate ? candidate.endAt : match.endAt,
+              endAt: candidate.hasVerifiedDate ? candidate.endAt : match.endAt,
             ),
           );
           final idx = existingRows.indexOf(match);
@@ -906,8 +913,9 @@ class CampusEventScraperService {
       );
     }
 
-    final dmy =
-        RegExp(r'\b(\d{1,2})[-/](\d{1,2})[-/](20\d{2})\b').firstMatch(text);
+    final dmy = RegExp(
+      r'\b(\d{1,2})[-/](\d{1,2})[-/](20\d{2})\b',
+    ).firstMatch(text);
     if (dmy != null) {
       return _safeUtcDate(
         int.parse(dmy.group(3)!),

@@ -1,0 +1,12 @@
+class: ExternalVenueCache
+table: external_venue_cache
+fields:
+  queryKey: String
+  venueKey: String
+  provider: String
+  externalId: String?
+  refreshedAt: DateTime
+indexes:
+  external_venue_query_idx:
+    fields: queryKey
+    unique: true

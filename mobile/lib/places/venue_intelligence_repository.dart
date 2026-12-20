@@ -13,12 +13,18 @@ class VenueIntelligenceSnapshot {
     this.offers = const [],
     this.reviewAggregate,
     this.providerConnected = false,
+    this.googleRating,
+    this.googleReviewCount,
+    this.sourcedReviews = const [],
   });
 
   final List<VenueEvent> events;
   final List<VenueOffer> offers;
   final CommunityReviewAggregate? reviewAggregate;
   final bool providerConnected;
+  final double? googleRating;
+  final int? googleReviewCount;
+  final List<ExternalReview> sourcedReviews;
 }
 
 /// Repository abstraction for venue intelligence (events, offers, and reviews).
@@ -90,6 +96,9 @@ class FallbackVenueIntelligenceRepository
       offers: mergedOffers,
       reviewAggregate: remote.reviewAggregate ?? localSnapshot.reviewAggregate,
       providerConnected: true,
+      googleRating: remote.googleRating,
+      googleReviewCount: remote.googleReviewCount,
+      sourcedReviews: remote.sourcedReviews,
     );
   }
 

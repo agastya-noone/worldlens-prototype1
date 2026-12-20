@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../camera/venue_signage_recognizer.dart';
 import '../config/worldlens_config.dart';
 import '../models/community_review.dart';
 import '../models/venue_event.dart';
@@ -17,12 +18,39 @@ class RemoteVenueIntelligencePayload {
     this.events = const [],
     this.offers = const [],
     this.reviewAggregate,
+    this.googleRating,
+    this.googleReviewCount,
+    this.sourcedReviews = const [],
   });
 
   final String venueKey;
   final List<VenueEvent> events;
   final List<VenueOffer> offers;
   final CommunityReviewAggregate? reviewAggregate;
+  final double? googleRating;
+  final int? googleReviewCount;
+  final List<ExternalReview> sourcedReviews;
+}
+
+class ExternalReview {
+  const ExternalReview({
+    required this.author,
+    required this.rating,
+    required this.text,
+    required this.source,
+    this.url,
+  });
+  final String author, text, source;
+  final int rating;
+  final String? url;
+}
+
+abstract class UniversalOcrGateway {
+  Future<SignageRecognitionResult?> resolveOcr(
+    String text,
+    double? lat,
+    double? lng,
+  );
 }
 
 /// Result of attempting to persist a community review through Serverpod.
@@ -235,8 +263,8 @@ class WorldLensBackendService {
     PendingReviewQueue? pendingQueue,
     this.apiUrl = WorldLensConfig.serverpodApiUrl,
     this.readTimeout = WorldLensConfig.backendReadTimeout,
-  })  : gateway = gateway ?? const UnconnectedBackendGateway(),
-        pendingQueue = pendingQueue ?? PendingReviewQueue();
+  }) : gateway = gateway ?? const UnconnectedBackendGateway(),
+       pendingQueue = pendingQueue ?? PendingReviewQueue();
 
   final WorldLensBackendGateway gateway;
   final PendingReviewQueue pendingQueue;
@@ -247,6 +275,55 @@ class WorldLensBackendService {
   bool _isReady = false;
   bool _disposed = false;
   final Random _random = Random();
+  final _ocrCache =
+      <String, ({DateTime at, SignageRecognitionResult? result})>{};
+  final _ocrPending = <String, Future<SignageRecognitionResult?>>{};
+
+  Future<SignageRecognitionResult?> resolveOcr(
+    String text,
+    double? lat,
+    double? lng,
+  ) async {
+    final provider = gateway;
+    if (_disposed || provider is! UniversalOcrGateway) return null;
+    final ocrProvider = provider as UniversalOcrGateway;
+    final key = text
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^\p{L}\p{N}]+', unicode: true), ' ')
+        .replaceAll(
+          RegExp(
+            r'\b(camera|scan|rescan|flash|battery|loading|auto scan|worldlens)\b',
+          ),
+          ' ',
+        )
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    if (key.length < 4) return null;
+    final cached = _ocrCache[key];
+    if (cached != null &&
+        DateTime.now().difference(cached.at) < const Duration(seconds: 30)) {
+      return cached.result;
+    }
+    final pending = _ocrPending[key];
+    if (pending != null) return pending;
+    final future = () async {
+      SignageRecognitionResult? result;
+      try {
+        result = await ocrProvider
+            .resolveOcr(key, lat, lng)
+            .timeout(readTimeout);
+      } catch (_) {}
+      if (_ocrCache.length >= 128) _ocrCache.remove(_ocrCache.keys.first);
+      _ocrCache[key] = (at: DateTime.now(), result: result);
+      return result;
+    }();
+    _ocrPending[key] = future;
+    try {
+      return await future;
+    } finally {
+      _ocrPending.remove(key);
+    }
+  }
 
   bool get isReady => _isReady;
   bool get warmupStarted => _warmupStarted;
@@ -286,8 +363,9 @@ class WorldLensBackendService {
   ) async {
     if (_disposed || !gateway.isConnected) return null;
     try {
-      final result =
-          await gateway.fetchIntelligence(venueKeyOrAlias).timeout(readTimeout);
+      final result = await gateway
+          .fetchIntelligence(venueKeyOrAlias)
+          .timeout(const Duration(seconds: 15));
       if (!_disposed && result != null) {
         _isReady = true;
       }
@@ -307,12 +385,12 @@ class WorldLensBackendService {
     if (_disposed || !gateway.isConnected) {
       return const LiveEventSyncOutcome(
         succeeded: false,
-        message: 'Live event sync unavailable — showing local verified records.',
+        message:
+            'Live event sync unavailable — showing local verified records.',
       );
     }
     try {
-      final outcome =
-          await gateway.syncVenueEvents(venueKey).timeout(timeout);
+      final outcome = await gateway.syncVenueEvents(venueKey).timeout(timeout);
       if (!_disposed && outcome.succeeded) {
         _isReady = true;
       }
@@ -380,7 +458,8 @@ class WorldLensBackendService {
       return ReviewSubmitOutcome(
         review: draft,
         published: false,
-        errorMessage: outcome.errorMessage ?? ReviewSubmitOutcome.pendingSyncLabel,
+        errorMessage:
+            outcome.errorMessage ?? ReviewSubmitOutcome.pendingSyncLabel,
       );
     } catch (_) {
       await pendingQueue.upsert(draft);

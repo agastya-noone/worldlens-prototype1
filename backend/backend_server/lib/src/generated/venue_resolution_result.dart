@@ -21,6 +21,7 @@ abstract class VenueResolutionResult
     this.venue,
     this.matchedAlias,
     this.message,
+    this.source,
   });
 
   factory VenueResolutionResult({
@@ -28,6 +29,7 @@ abstract class VenueResolutionResult
     _in4rmfby.Venue? venue,
     String? matchedAlias,
     String? message,
+    String? source,
   }) = _VenueResolutionResultImpl;
 
   factory VenueResolutionResult.fromJson(
@@ -42,6 +44,7 @@ abstract class VenueResolutionResult
             ),
       matchedAlias: jsonSerialization['matchedAlias'] as String?,
       message: jsonSerialization['message'] as String?,
+      source: jsonSerialization['source'] as String?,
     );
   }
 
@@ -53,6 +56,8 @@ abstract class VenueResolutionResult
 
   String? message;
 
+  String? source;
+
   /// Returns a shallow copy of this [VenueResolutionResult]
   /// with some or all fields replaced by the given arguments.
   @_is.useResult
@@ -61,6 +66,7 @@ abstract class VenueResolutionResult
     _in4rmfby.Venue? venue = const _UndefinedVenueResolutionResult$venue(),
     String? matchedAlias,
     String? message,
+    String? source,
   });
   @override
   Map<String, dynamic> toJson() {
@@ -70,6 +76,7 @@ abstract class VenueResolutionResult
       if (venue != null) 'venue': venue?.toJson(),
       if (matchedAlias != null) 'matchedAlias': matchedAlias,
       if (message != null) 'message': message,
+      if (source != null) 'source': source,
     };
   }
 
@@ -81,6 +88,7 @@ abstract class VenueResolutionResult
       if (venue != null) 'venue': venue?.toJsonForProtocol(),
       if (matchedAlias != null) 'matchedAlias': matchedAlias,
       if (message != null) 'message': message,
+      if (source != null) 'source': source,
     };
   }
 
@@ -103,11 +111,13 @@ class _VenueResolutionResultImpl extends VenueResolutionResult {
     _in4rmfby.Venue? venue,
     String? matchedAlias,
     String? message,
+    String? source,
   }) : super._(
          status: status,
          venue: venue,
          matchedAlias: matchedAlias,
          message: message,
+         source: source,
        );
 
   /// Returns a shallow copy of this [VenueResolutionResult]
@@ -119,12 +129,14 @@ class _VenueResolutionResultImpl extends VenueResolutionResult {
     _in4rmfby.Venue? venue = const _UndefinedVenueResolutionResult$venue(),
     Object? matchedAlias = _Undefined,
     Object? message = _Undefined,
+    Object? source = _Undefined,
   }) {
     return VenueResolutionResult(
       status: status ?? this.status,
       venue: venue is _is.UndefinedSentinel ? this.venue?.copyWith() : venue,
       matchedAlias: matchedAlias is String? ? matchedAlias : this.matchedAlias,
       message: message is String? ? message : this.message,
+      source: source is String? ? source : this.source,
     );
   }
 }

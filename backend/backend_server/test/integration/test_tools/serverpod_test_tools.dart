@@ -832,6 +832,43 @@ class _VenueEndpoint {
 
   final _is.SerializationManager _serializationManager;
 
+  _ida.Future<_i246ww1g.VenueResolutionResult> resolveFromOcr(
+    _ist.TestSessionBuilder sessionBuilder,
+    String ocrText, {
+    double? latitude,
+    double? longitude,
+  }) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'venue',
+            method: 'resolveFromOcr',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'venue',
+          methodName: 'resolveFromOcr',
+          parameters: _ist.testObjectToJson({
+            'ocrText': ocrText,
+            'latitude': latitude,
+            'longitude': longitude,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_i246ww1g.VenueResolutionResult>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
   _ida.Future<_i246ww1g.VenueResolutionResult> resolveVenue(
     _ist.TestSessionBuilder sessionBuilder,
     String query,

@@ -19,7 +19,7 @@ import 'nearby_places_repository.dart';
 /// to Overpass when unconfigured or unavailable.
 class GeoapifyNearbyPlacesRepository implements VenueRepository {
   GeoapifyNearbyPlacesRepository({
-    this.apiKey = WorldLensConfig.geoapifyApiKey,
+    this.apiKey = '',
     Uri? endpoint,
     http.Client? client,
     this.userAgent = WorldLensConfig.appUserAgent,
@@ -28,10 +28,11 @@ class GeoapifyNearbyPlacesRepository implements VenueRepository {
     this.cacheDistanceMeters = 150.0,
     this.limit = 40,
     DateTime Function()? clock,
-  })  : _endpoint = endpoint ?? Uri.parse(WorldLensConfig.geoapifyPlacesEndpoint),
-        _client = client ?? http.Client(),
-        _ownsClient = client == null,
-        _clock = clock ?? DateTime.now;
+  }) : _endpoint =
+           endpoint ?? Uri.parse(WorldLensConfig.geoapifyPlacesEndpoint),
+       _client = client ?? http.Client(),
+       _ownsClient = client == null,
+       _clock = clock ?? DateTime.now;
 
   static const String attributionText =
       'Powered by Geoapify · Data © OpenStreetMap contributors';
@@ -136,7 +137,8 @@ class GeoapifyNearbyPlacesRepository implements VenueRepository {
     final key = _GeoapifyRequestKey(latitude, longitude, safeRadius);
     if (_inFlight != null && _inFlightKey != null) {
       final sameRadius = _inFlightKey!.radius == safeRadius;
-      final closeEnough = GeoMath.distanceMeters(
+      final closeEnough =
+          GeoMath.distanceMeters(
             _inFlightKey!.lat,
             _inFlightKey!.lng,
             latitude,
@@ -380,12 +382,12 @@ class GeoapifyNearbyPlacesRepository implements VenueRepository {
     final classification = classifyGeoapifyCategories(categories);
 
     final datasource = props['datasource'];
-    final rawDatasource =
-        datasource is Map ? datasource['raw'] : null;
+    final rawDatasource = datasource is Map ? datasource['raw'] : null;
     final osmIdRaw = rawDatasource is Map ? rawDatasource['osm_id'] : null;
     final osmTypeRaw = rawDatasource is Map ? rawDatasource['osm_type'] : null;
 
-    final osmType = (osmTypeRaw is String &&
+    final osmType =
+        (osmTypeRaw is String &&
             (osmTypeRaw == 'node' ||
                 osmTypeRaw == 'way' ||
                 osmTypeRaw == 'relation'))
@@ -410,12 +412,15 @@ class GeoapifyNearbyPlacesRepository implements VenueRepository {
     );
 
     final contact = props['contact'];
-    final website = _nonEmpty(props['website']?.toString()) ??
+    final website =
+        _nonEmpty(props['website']?.toString()) ??
         (contact is Map ? _nonEmpty(contact['website']?.toString()) : null);
-    final phone = _nonEmpty(props['phone']?.toString()) ??
+    final phone =
+        _nonEmpty(props['phone']?.toString()) ??
         (contact is Map ? _nonEmpty(contact['phone']?.toString()) : null);
     final openingHours = _nonEmpty(props['opening_hours']?.toString());
-    final address = _nonEmpty(props['formatted']?.toString()) ??
+    final address =
+        _nonEmpty(props['formatted']?.toString()) ??
         _nonEmpty(props['address_line2']?.toString());
 
     return NearbyPlace(

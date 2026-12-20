@@ -479,6 +479,37 @@ class Endpoints extends _is.EndpointDispatch {
       name: 'venue',
       endpoint: endpoints['venue']!,
       methodConnectors: {
+        'resolveFromOcr': _is.MethodConnector(
+          name: 'resolveFromOcr',
+          params: {
+            'ocrText': _is.ParameterDescription(
+              name: 'ocrText',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'latitude': _is.ParameterDescription(
+              name: 'latitude',
+              type: _is.getType<double?>(),
+              nullable: true,
+            ),
+            'longitude': _is.ParameterDescription(
+              name: 'longitude',
+              type: _is.getType<double?>(),
+              nullable: true,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['venue'] as _im3sz6ep.VenueEndpoint)
+                  .resolveFromOcr(
+                    session,
+                    params['ocrText'],
+                    latitude: params['latitude'],
+                    longitude: params['longitude'],
+                  ),
+        ),
         'resolveVenue': _is.MethodConnector(
           name: 'resolveVenue',
           params: {

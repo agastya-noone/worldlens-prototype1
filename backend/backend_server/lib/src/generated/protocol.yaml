@@ -20,6 +20,7 @@ review:
   - submitReview:
   - getReviews:
 venue:
+  - resolveFromOcr:
   - resolveVenue:
   - getIntelligence:
 greeting:

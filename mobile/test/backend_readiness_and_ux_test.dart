@@ -124,7 +124,7 @@ void main() {
       final initial = await repo.loadPreferences();
       expect(initial.displayName, UserPreferences.defaultDisplayName);
       expect(initial.initials, 'WE');
-      expect(initial.defaultRadiusMeters, 1000);
+      expect(initial.defaultRadiusMeters, 50000);
       expect(initial.directionalFovDegrees, 64.0);
 
       await repo.savePreferences(
@@ -154,8 +154,9 @@ void main() {
   });
 
   group('CompositeVenueIntelligenceRepository & VenueDetailsScreen', () {
-    testWidgets('composes EventRepository and OfferRepository cleanly',
-        (WidgetTester tester) async {
+    testWidgets('composes EventRepository and OfferRepository cleanly', (
+      WidgetTester tester,
+    ) async {
       final now = DateTime(2026, 12, 19, 18, 0);
       final composite = CompositeVenueIntelligenceRepository(
         eventRepository: _TestEventRepo([
@@ -213,49 +214,52 @@ void main() {
   });
 
   group('CompassSessionController jitter throttling', () {
-    test('throttles tiny sensor noise inside 45ms while passing large turns',
-        () async {
-      var now = DateTime(2026, 12, 19, 22, 30, 0, 0);
-      final stream = StreamController<double?>.broadcast();
-      addTearDown(stream.close);
+    test(
+      'throttles tiny sensor noise inside 45ms while passing large turns',
+      () async {
+        var now = DateTime(2026, 12, 19, 22, 30, 0, 0);
+        final stream = StreamController<double?>.broadcast();
+        addTearDown(stream.close);
 
-      final compass = CompassSessionController(
-        backend: _StreamCompassBackend(stream.stream),
-        smoothingAlpha: 1.0,
-        minNotificationInterval: const Duration(milliseconds: 45),
-        clock: () => now,
-      );
-      addTearDown(compass.dispose);
+        final compass = CompassSessionController(
+          backend: _StreamCompassBackend(stream.stream),
+          smoothingAlpha: 1.0,
+          minNotificationInterval: const Duration(milliseconds: 45),
+          clock: () => now,
+        );
+        addTearDown(compass.dispose);
 
-      var notifications = 0;
-      compass.addListener(() => notifications++);
-      compass.start();
-      notifications = 0; // Reset after initial listening state
+        var notifications = 0;
+        compass.addListener(() => notifications++);
+        compass.start();
+        notifications = 0; // Reset after initial listening state
 
-      // Initial heading notifies immediately
-      stream.add(100.0);
-      await Future<void>.delayed(Duration.zero);
-      expect(notifications, 1);
-      expect(compass.headingDegrees, 100);
+        // Initial heading notifies immediately
+        stream.add(100.0);
+        await Future<void>.delayed(Duration.zero);
+        expect(notifications, 1);
+        expect(compass.headingDegrees, 100);
 
-      // Small 1.5° jitter 10ms later -> throttled
-      now = now.add(const Duration(milliseconds: 10));
-      stream.add(101.5);
-      await Future<void>.delayed(Duration.zero);
-      expect(notifications, 1);
+        // Small 1.5° jitter 10ms later -> throttled
+        now = now.add(const Duration(milliseconds: 10));
+        stream.add(101.5);
+        await Future<void>.delayed(Duration.zero);
+        expect(notifications, 1);
 
-      // Large 30° rotation 5ms later -> notifies immediately
-      now = now.add(const Duration(milliseconds: 5));
-      stream.add(130.0);
-      await Future<void>.delayed(Duration.zero);
-      expect(notifications, 2);
-      expect(compass.headingDegrees, 130);
-    });
+        // Large 30° rotation 5ms later -> notifies immediately
+        now = now.add(const Duration(milliseconds: 5));
+        stream.add(130.0);
+        await Future<void>.delayed(Duration.zero);
+        expect(notifications, 2);
+        expect(compass.headingDegrees, 130);
+      },
+    );
   });
 
   group('ProfileScreen interactive preferences & cache clear', () {
-    testWidgets('updates user preferences, clears cache, and updates stats',
-        (WidgetTester tester) async {
+    testWidgets('updates user preferences, clears cache, and updates stats', (
+      WidgetTester tester,
+    ) async {
       final placesRepo = _EmptyPlacesRepo();
       final state = WorldLensAppState(
         locationController: LocationSessionController(
@@ -281,7 +285,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('WorldLens Explorer'), findsOneWidget);
-      expect(find.text('1 km'), findsOneWidget);
+      expect(find.text('50 km'), findsOneWidget);
 
       await tester.tap(find.text('Discovery Preferences'));
       await tester.pumpAndSettle();

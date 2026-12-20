@@ -1,0 +1,7 @@
+class: SourcedReview
+fields:
+  source: String
+  author: String
+  rating: int
+  text: String
+  sourceUrl: String?

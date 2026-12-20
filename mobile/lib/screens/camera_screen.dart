@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:camera/camera.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -96,6 +97,7 @@ class _CameraScreenState extends State<CameraScreen>
   bool _ownsLocation = false;
   late final bool _ownsCompass;
   bool _dependenciesInitialized = false;
+  WorldLensAppState? _sharedScope;
 
   @override
   void initState() {
@@ -107,7 +109,8 @@ class _CameraScreenState extends State<CameraScreen>
 
     _session = widget.sessionController ?? CameraSessionController();
     _compass = widget.compassController ?? CompassSessionController();
-    _scanner = widget.signageScanner ??
+    _scanner =
+        widget.signageScanner ??
         ThrottledSignageScanner(
           backend: MlKitTextRecognitionBackend(),
           matcher: VenueSignageMatcher(
@@ -146,6 +149,7 @@ class _CameraScreenState extends State<CameraScreen>
     _dependenciesInitialized = true;
 
     final sharedScope = WorldLensStateScope.maybeOf(context);
+    _sharedScope = sharedScope;
     var shouldStartLocation = false;
     if (widget.locationController != null) {
       _location = widget.locationController!;
@@ -153,8 +157,8 @@ class _CameraScreenState extends State<CameraScreen>
     } else if (sharedScope != null) {
       _location = sharedScope.locationController;
       _ownsLocation = false;
-      shouldStartLocation = !_location.isTracking &&
-          _location.status == LocationStatus.idle;
+      shouldStartLocation =
+          !_location.isTracking && _location.status == LocationStatus.idle;
     } else {
       _location = LocationSessionController();
       _ownsLocation = true;
@@ -163,22 +167,27 @@ class _CameraScreenState extends State<CameraScreen>
 
     _nearbyPlaces =
         widget.nearbyPlacesController ?? sharedScope?.nearbyPlacesController;
-    _venueCatalog = widget.venueCatalog ??
+    _venueCatalog =
+        widget.venueCatalog ??
         sharedScope?.venueCatalog ??
         const VerifiedVenueCatalog();
-    _currentVenueResolver = widget.currentVenueResolver ??
+    _currentVenueResolver =
+        widget.currentVenueResolver ??
         sharedScope?.currentVenueResolver ??
         CurrentVenueResolver(venueCatalog: _venueCatalog);
-    _eventRepository = widget.eventRepository ??
+    _eventRepository =
+        widget.eventRepository ??
         sharedScope?.eventRepository ??
         const UnconnectedEventRepository();
-    _intelligenceRepository = widget.intelligenceRepository ??
+    _intelligenceRepository =
+        widget.intelligenceRepository ??
         sharedScope?.venueIntelligenceRepository ??
         CompositeVenueIntelligenceRepository(
           eventRepository: _eventRepository,
           offerRepository: const UnconnectedOfferRepository(),
         );
-    _horizontalFov = sharedScope?.preferences.directionalFovDegrees ??
+    _horizontalFov =
+        sharedScope?.preferences.directionalFovDegrees ??
         WorldLensConfig.defaultHorizontalFovDegrees;
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -202,10 +211,13 @@ class _CameraScreenState extends State<CameraScreen>
 
   void _onSessionChanged() {
     final activeController = _session.cameraController;
-    final hasLiveController = _session.status == CameraViewStatus.ready &&
+    final hasLiveController =
+        _session.status == CameraViewStatus.ready &&
         activeController != null &&
         activeController.value.isInitialized;
-    _autoScan.setCameraReady(hasLiveController || widget.previewOverride != null);
+    _autoScan.setCameraReady(
+      hasLiveController || widget.previewOverride != null,
+    );
     if (mounted) {
       setState(() {});
     }
@@ -261,11 +273,32 @@ class _CameraScreenState extends State<CameraScreen>
     }
 
     // GPS snapshot is passed strictly as optional post-match distance context.
-    return _scanner.scanFile(
+    final local = await _scanner.scanFile(
       filePath: imagePath,
       location: _location.position,
       bypassThrottle: true,
     );
+    final text = _scanner.lastText ?? '';
+    final position = _location.position;
+    final result =
+        local ??
+        (text.isEmpty
+            ? null
+            : await _sharedScope?.backendService.resolveOcr(
+                text,
+                position?.latitude,
+                position?.longitude,
+              ));
+    if (kDebugMode) {
+      final normalized = text
+          .toLowerCase()
+          .replaceAll(RegExp(r'\s+'), ' ')
+          .trim();
+      debugPrint(
+        'WorldLens OCR "$normalized" source=${result?.source ?? 'no_match'}',
+      );
+    }
+    return result;
   }
 
   Future<void> _handleScanBuilding() async {
@@ -292,7 +325,8 @@ class _CameraScreenState extends State<CameraScreen>
   @override
   Widget build(BuildContext context) {
     final activeController = _session.cameraController;
-    final hasLiveController = _session.status == CameraViewStatus.ready &&
+    final hasLiveController =
+        _session.status == CameraViewStatus.ready &&
         activeController != null &&
         activeController.value.isInitialized;
     final showPreview = hasLiveController || widget.previewOverride != null;
@@ -303,8 +337,9 @@ class _CameraScreenState extends State<CameraScreen>
     final isScanning = _autoScan.isScanning;
     final feedbackMessage = _autoScan.feedbackMessage;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final transitionDuration =
-        reduceMotion ? Duration.zero : const Duration(milliseconds: 220);
+    final transitionDuration = reduceMotion
+        ? Duration.zero
+        : const Duration(milliseconds: 220);
 
     return Scaffold(
       backgroundColor: WorldLensColors.cameraBlack,
@@ -322,10 +357,7 @@ class _CameraScreenState extends State<CameraScreen>
                 gradient: RadialGradient(
                   center: Alignment.center,
                   radius: 0.85,
-                  colors: [
-                    Color(0xFF151812),
-                    WorldLensColors.cameraBlack,
-                  ],
+                  colors: [Color(0xFF151812), WorldLensColors.cameraBlack],
                 ),
               ),
             ),
@@ -375,20 +407,25 @@ class _CameraScreenState extends State<CameraScreen>
                         tooltip: 'Close camera',
                         onTap: widget.onClose,
                       ),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const BrandMark(size: 20),
-                          const SizedBox(width: 8),
-                          Text(
-                            'WorldLens',
-                            style: WorldLensTypography.display(
-                              size: 15,
-                              weight: FontWeight.w600,
-                              letterSpacing: -0.01,
-                            ),
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const BrandMark(size: 20),
+                              const SizedBox(width: 8),
+                              Text(
+                                'WorldLens',
+                                style: WorldLensTypography.display(
+                                  size: 15,
+                                  weight: FontWeight.w600,
+                                  letterSpacing: -0.01,
+                                ),
+                              ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
                       const SizedBox(width: 8),
                       _AutoScanToggleChip(
@@ -426,22 +463,27 @@ class _CameraScreenState extends State<CameraScreen>
                             child: _ScanningStatusPill(),
                           )
                         : (feedbackMessage != null
-                            ? Padding(
-                                key: ValueKey(
-                                  'feedback-pill-$feedbackMessage',
-                                ),
-                                padding:
-                                    const EdgeInsets.fromLTRB(20, 10, 20, 0),
-                                child: _ScanFeedbackPill(
-                                  message: feedbackMessage,
-                                  onRescan:
-                                      isScanning ? null : _handleScanBuilding,
-                                  onDismiss: _autoScan.dismissFeedback,
-                                ),
-                              )
-                            : const SizedBox.shrink(
-                                key: ValueKey('no-status-pill'),
-                              )),
+                              ? Padding(
+                                  key: ValueKey(
+                                    'feedback-pill-$feedbackMessage',
+                                  ),
+                                  padding: const EdgeInsets.fromLTRB(
+                                    20,
+                                    10,
+                                    20,
+                                    0,
+                                  ),
+                                  child: _ScanFeedbackPill(
+                                    message: feedbackMessage,
+                                    onRescan: isScanning
+                                        ? null
+                                        : _handleScanBuilding,
+                                    onDismiss: _autoScan.dismissFeedback,
+                                  ),
+                                )
+                              : const SizedBox.shrink(
+                                  key: ValueKey('no-status-pill'),
+                                )),
                   ),
 
                 if (showPreview && visualMatch != null) ...[
@@ -454,8 +496,8 @@ class _CameraScreenState extends State<CameraScreen>
                         key: ValueKey(visualMatch.venue.id),
                         result: visualMatch,
                         intelligenceRepository: _intelligenceRepository,
-                        actionLauncher:
-                            WorldLensStateScope.maybeOf(context)?.actionLauncher,
+                        actionLauncher: WorldLensStateScope.maybeOf(context)
+                            ?.actionLauncher,
                         isScanning: isScanning,
                         onViewDetails: () =>
                             _openVisualVenueDetails(visualMatch),
@@ -508,8 +550,7 @@ class _CameraScreenState extends State<CameraScreen>
                             horizontalFovDegrees: _horizontalFov,
                           ),
                         ),
-                        onSelectPlace: (place) =>
-                            showNearbyPlaceDetailSheet(
+                        onSelectPlace: (place) => showNearbyPlaceDetailSheet(
                           context,
                           place,
                           intelligenceRepository: _intelligenceRepository,
@@ -555,8 +596,9 @@ class _CameraScreenState extends State<CameraScreen>
                             vertical: 12,
                           ),
                           decoration: BoxDecoration(
-                            color: WorldLensColors.obsidian
-                                .withValues(alpha: 0.78),
+                            color: WorldLensColors.obsidian.withValues(
+                              alpha: 0.78,
+                            ),
                             borderRadius: BorderRadius.circular(24),
                             border: Border.all(
                               color: WorldLensColors.borderGlass,
@@ -598,8 +640,8 @@ class _CameraScreenState extends State<CameraScreen>
                                     isScanning
                                         ? 'Reading building sign...'
                                         : (visualMatch != null
-                                            ? 'Rescan Building'
-                                            : 'Scan Building'),
+                                              ? 'Rescan Building'
+                                              : 'Scan Building'),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                   ),
@@ -649,7 +691,8 @@ class _CameraScreenState extends State<CameraScreen>
         return CameraStateCard(
           icon: _stateIconBox(LucideIcons.cameraOff),
           title: 'Camera Access Needed',
-          message: _session.errorMessage ??
+          message:
+              _session.errorMessage ??
               'WorldLens needs camera access to display the live viewfinder.',
           primaryLabel: 'Allow Camera Access',
           onPrimaryTap: _session.retry,
@@ -661,7 +704,8 @@ class _CameraScreenState extends State<CameraScreen>
         return CameraStateCard(
           icon: _stateIconBox(LucideIcons.shieldAlert),
           title: 'Enable Camera in Settings',
-          message: _session.errorMessage ??
+          message:
+              _session.errorMessage ??
               'Camera access is turned off for WorldLens.',
           steps: 'Android Settings → Apps → worldlens → Permissions → Camera → Allow',
           primaryLabel: 'Try Again',
@@ -674,7 +718,8 @@ class _CameraScreenState extends State<CameraScreen>
         return CameraStateCard(
           icon: _stateIconBox(LucideIcons.videoOff),
           title: 'Camera Unavailable',
-          message: _session.errorMessage ??
+          message:
+              _session.errorMessage ??
               'No usable camera was detected on this device.',
           primaryLabel: 'Back to Home',
           onPrimaryTap: widget.onClose,
@@ -685,7 +730,8 @@ class _CameraScreenState extends State<CameraScreen>
         return CameraStateCard(
           icon: _stateIconBox(LucideIcons.triangleAlert),
           title: 'Camera Error',
-          message: _session.errorMessage ??
+          message:
+              _session.errorMessage ??
               'Something interrupted the camera preview. Please try again.',
           primaryLabel: 'Retry',
           onPrimaryTap: _session.retry,
@@ -707,11 +753,7 @@ class _CameraScreenState extends State<CameraScreen>
         ),
       ),
       alignment: Alignment.center,
-      child: Icon(
-        icon,
-        size: 26,
-        color: WorldLensColors.limePulse,
-      ),
+      child: Icon(icon, size: 26, color: WorldLensColors.limePulse),
     );
   }
 }
@@ -774,7 +816,9 @@ class _AutoScanToggleChip extends StatelessWidget {
       toggled: enabled,
       label: 'Auto-Scan ${enabled ? 'on' : 'off'}',
       child: Material(
-        color: enabled ? WorldLensColors.limeDim : WorldLensColors.obsidian.withValues(alpha: 0.72),
+        color: enabled
+            ? WorldLensColors.limeDim
+            : WorldLensColors.obsidian.withValues(alpha: 0.72),
         borderRadius: BorderRadius.circular(99),
         child: InkWell(
           onTap: onToggle,
@@ -894,9 +938,7 @@ class _ScanFeedbackPill extends StatelessWidget {
           decoration: BoxDecoration(
             color: WorldLensColors.obsidian.withValues(alpha: 0.84),
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: WorldLensColors.borderElevated,
-            ),
+            border: Border.all(color: WorldLensColors.borderElevated),
           ),
           child: Row(
             children: [

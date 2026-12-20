@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../config/worldlens_config.dart';
 import '../models/nearby_place.dart';
 import '../sensors/location_session_controller.dart';
 import 'geo_math.dart';
@@ -24,7 +25,7 @@ class NearbyPlacesController extends ChangeNotifier {
   NearbyPlacesController({
     required this._locationController,
     required this._repository,
-    int initialRadiusMeters = 1000,
+    int initialRadiusMeters = WorldLensConfig.defaultSearchRadiusMeters,
     this.autoRefreshDistanceMeters = 200,
   }) : _radiusMeters = initialRadiusMeters {
     _locationController.addListener(_onLocationChanged);
@@ -64,8 +65,8 @@ class NearbyPlacesController extends ChangeNotifier {
   NearbyPlacesRepository get repository => _repository;
   NearbyPlacesStatus get status => _status;
   List<NearbyPlace> get allPlaces => List.unmodifiable(
-        _allPlaces.where((p) => p.distanceMeters <= _radiusMeters),
-      );
+    _allPlaces.where((p) => p.distanceMeters <= _radiusMeters),
+  );
   NearbyPlaceCategory get selectedCategory => _selectedCategory;
   int get radiusMeters => _radiusMeters;
   String? get errorMessage => _errorMessage;
@@ -74,8 +75,9 @@ class NearbyPlacesController extends ChangeNotifier {
   DateTime? get lastUpdated => _lastUpdated;
 
   List<NearbyPlace> get filteredPlaces {
-    final withinRadius =
-        _allPlaces.where((p) => p.distanceMeters <= _radiusMeters);
+    final withinRadius = _allPlaces.where(
+      (p) => p.distanceMeters <= _radiusMeters,
+    );
     if (_selectedCategory == NearbyPlaceCategory.all) {
       return List.unmodifiable(withinRadius);
     }
@@ -104,7 +106,9 @@ class NearbyPlacesController extends ChangeNotifier {
       return;
     }
 
-    if (_lastQueryLat != null && _lastQueryLng != null && _allPlaces.isNotEmpty) {
+    if (_lastQueryLat != null &&
+        _lastQueryLng != null &&
+        _allPlaces.isNotEmpty) {
       final moved = GeoMath.distanceMeters(
         _lastQueryLat!,
         _lastQueryLng!,

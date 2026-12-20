@@ -8,7 +8,7 @@ import '../data/verified_venues.dart';
 import '../places/composite_venue_repository.dart';
 import '../places/current_venue_resolver.dart';
 import '../places/geo_math.dart';
-import '../places/geoapify_nearby_places_repository.dart';
+import '../backend/serverpod_gateway.dart';
 import '../places/nearby_places_controller.dart';
 import '../places/nearby_places_repository.dart';
 import '../places/overpass_nearby_places_repository.dart';
@@ -36,44 +36,45 @@ class WorldLensAppState extends ChangeNotifier {
     VerifiedVenueCatalog? venueCatalog,
     CurrentVenueResolver? currentVenueResolver,
     WorldLensBackendService? backendService,
-  })  : venueCatalog = venueCatalog ?? const VerifiedVenueCatalog(),
-        backendService = backendService ?? WorldLensBackendService(),
-        eventRepository = eventRepository ??
-            VerifiedCuratedEventRepository(
-              venueCatalog: venueCatalog ?? const VerifiedVenueCatalog(),
-            ),
-        offerRepository = offerRepository ?? const UnconnectedOfferRepository(),
-        savedItemsRepository =
-            savedItemsRepository ?? const LocalSavedItemsRepository(),
-        userPreferencesRepository =
-            userPreferencesRepository ?? const LocalUserPreferencesRepository(),
-        actionLauncher =
-            actionLauncher ?? const UrlLauncherVenueActionLauncher() {
+  }) : venueCatalog = venueCatalog ?? const VerifiedVenueCatalog(),
+       backendService =
+           backendService ??
+           WorldLensBackendService(gateway: ServerpodGateway()),
+       eventRepository =
+           eventRepository ??
+           VerifiedCuratedEventRepository(
+             venueCatalog: venueCatalog ?? const VerifiedVenueCatalog(),
+           ),
+       offerRepository = offerRepository ?? const UnconnectedOfferRepository(),
+       savedItemsRepository =
+           savedItemsRepository ?? const LocalSavedItemsRepository(),
+       userPreferencesRepository =
+           userPreferencesRepository ?? const LocalUserPreferencesRepository(),
+       actionLauncher =
+           actionLauncher ?? const UrlLauncherVenueActionLauncher() {
     this.locationController = locationController ?? LocationSessionController();
-    this.currentVenueResolver = currentVenueResolver ??
+    this.currentVenueResolver =
+        currentVenueResolver ??
         CurrentVenueResolver(venueCatalog: this.venueCatalog);
     final OverpassNearbyPlacesRepository? ownedOverpass;
-    final GeoapifyNearbyPlacesRepository? ownedGeoapify;
     final NearbyPlacesRepository repo;
     if (nearbyPlacesRepository != null) {
       repo = nearbyPlacesRepository;
       ownedOverpass = null;
-      ownedGeoapify = null;
     } else {
       ownedOverpass = OverpassNearbyPlacesRepository(
         venueCatalog: this.venueCatalog,
       );
-      ownedGeoapify = GeoapifyNearbyPlacesRepository();
       repo = CompositeVenueRepository(
-        geoapifyRepository: ownedGeoapify,
+        geoapifyRepository: null,
         fallbackRepository: ownedOverpass,
         venueCatalog: this.venueCatalog,
       );
     }
     _ownedOverpassRepository = ownedOverpass;
-    _ownedGeoapifyRepository = ownedGeoapify;
     this.nearbyPlacesRepository = repo;
-    this.nearbyPlacesController = nearbyPlacesController ??
+    this.nearbyPlacesController =
+        nearbyPlacesController ??
         NearbyPlacesController(
           locationController: this.locationController,
           repository: repo,
@@ -82,7 +83,8 @@ class WorldLensAppState extends ChangeNotifier {
       eventRepository: this.eventRepository,
       offerRepository: this.offerRepository,
     );
-    this.venueIntelligenceRepository = venueIntelligenceRepository ??
+    this.venueIntelligenceRepository =
+        venueIntelligenceRepository ??
         FallbackVenueIntelligenceRepository(
           localRepository: localIntelligence,
           backendService: this.backendService,
@@ -105,7 +107,6 @@ class WorldLensAppState extends ChangeNotifier {
   late final VenueIntelligenceRepository venueIntelligenceRepository;
   final VenueActionLauncher actionLauncher;
   OverpassNearbyPlacesRepository? _ownedOverpassRepository;
-  GeoapifyNearbyPlacesRepository? _ownedGeoapifyRepository;
 
   List<NearbyPlace> _savedVenues = const [];
   UserPreferences _preferences = const UserPreferences();
@@ -168,8 +169,7 @@ class WorldLensAppState extends ChangeNotifier {
 
   Future<void> toggleSaveVenue(NearbyPlace venue) async {
     if (isVenueSaved(venue.id)) {
-      _savedVenues =
-          _savedVenues.where((item) => item.id != venue.id).toList();
+      _savedVenues = _savedVenues.where((item) => item.id != venue.id).toList();
     } else {
       _savedVenues = [venue, ..._savedVenues];
     }
@@ -211,7 +211,7 @@ class WorldLensAppState extends ChangeNotifier {
   @override
   void dispose() {
     nearbyPlacesController.dispose();
-    _ownedGeoapifyRepository?.dispose();
+
     _ownedOverpassRepository?.dispose();
     backendService.dispose();
     locationController.dispose();
@@ -228,8 +228,8 @@ class WorldLensStateScope extends InheritedNotifier<WorldLensAppState> {
   }) : super(notifier: state);
 
   static WorldLensAppState of(BuildContext context) {
-    final scope =
-        context.dependOnInheritedWidgetOfExactType<WorldLensStateScope>();
+    final scope = context
+        .dependOnInheritedWidgetOfExactType<WorldLensStateScope>();
     assert(scope != null, 'No WorldLensStateScope found in widget tree.');
     return scope!.notifier!;
   }

@@ -65,6 +65,8 @@ class AutoScanController extends ChangeNotifier {
     bool initialScreenActive = true,
     bool initialAppInForeground = true,
     ScanTimerFactory? timerFactory,
+  // The public named argument is retained for callers.
+  // ignore: prefer_initializing_formals
   })  : _performScan = performScan,
         _autoScanEnabled = initialAutoScanEnabled,
         _isCameraReady = initialCameraReady,
@@ -266,9 +268,7 @@ class AutoScanController extends ChangeNotifier {
       _cancelTimer();
       return;
     }
-    if (_timer == null) {
-      _timer = _timerFactory(interval, _onTimerFired);
-    }
+    _timer ??= _timerFactory(interval, _onTimerFired);
   }
 
   void _onTimerFired() {

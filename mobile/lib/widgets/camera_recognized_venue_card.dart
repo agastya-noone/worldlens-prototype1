@@ -12,6 +12,7 @@ import '../theme/worldlens_colors.dart';
 import '../theme/worldlens_theme.dart';
 import 'nearby_place_icon.dart';
 import 'verified_event_card.dart';
+import 'external_reviews_section.dart';
 
 /// Polished floating card shown over the live camera preview when a building
 /// or campus signboard has been **visually recognized via on-device OCR**.
@@ -102,8 +103,8 @@ class _CameraRecognizedVenueCardState extends State<CameraRecognizedVenueCard> {
     final reviewsText = aggregate == null
         ? 'Community reviews not connected yet'
         : (aggregate.reviewCount == 0 || aggregate.averageRating == null
-            ? 'No community reviews yet'
-            : '${aggregate.averageRating!.toStringAsFixed(1)}/5 (${aggregate.reviewCount} community review${aggregate.reviewCount == 1 ? '' : 's'})');
+              ? 'No community reviews yet'
+              : '${aggregate.averageRating!.toStringAsFixed(1)}/5 (${aggregate.reviewCount} community review${aggregate.reviewCount == 1 ? '' : 's'})');
     return '$eventsText · $offersText · $reviewsText';
   }
 
@@ -159,8 +160,9 @@ class _CameraRecognizedVenueCardState extends State<CameraRecognizedVenueCard> {
                             color: WorldLensColors.limeDim,
                             borderRadius: BorderRadius.circular(99),
                             border: Border.all(
-                              color: WorldLensColors.limePulse
-                                  .withValues(alpha: 0.45),
+                              color: WorldLensColors.limePulse.withValues(
+                                alpha: 0.45,
+                              ),
                             ),
                           ),
                           child: Row(
@@ -288,9 +290,7 @@ class _CameraRecognizedVenueCardState extends State<CameraRecognizedVenueCard> {
                     decoration: BoxDecoration(
                       color: WorldLensColors.obsidian.withValues(alpha: 0.72),
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: WorldLensColors.borderDefault,
-                      ),
+                      border: Border.all(color: WorldLensColors.borderDefault),
                     ),
                     child: Row(
                       children: [
@@ -360,23 +360,27 @@ class _CameraRecognizedVenueCardState extends State<CameraRecognizedVenueCard> {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        Text(
-                          'Loading verified venue info…',
-                          style: WorldLensTypography.body(
-                            size: 11,
-                            color: WorldLensColors.stone,
+                        Expanded(
+                          child: Text(
+                            'Loading verified venue info…',
+                            style: WorldLensTypography.body(
+                              size: 11,
+                              color: WorldLensColors.stone,
+                            ),
                           ),
                         ),
                       ],
                     )
                   else ...[
+                    ExternalReviewsSection(snapshot: _snapshot, compact: true),
                     if (visibleEvents.isNotEmpty) ...[
                       _UpcomingCameraEventBox(
                         event: visibleEvents.first,
                         now: now,
                         onOpenSource: visibleEvents.first.sourceUrl != null
                             ? () {
-                                final launcher = widget.actionLauncher ??
+                                final launcher =
+                                    widget.actionLauncher ??
                                     const UrlLauncherVenueActionLauncher();
                                 launcher.openWebsite(
                                   visibleEvents.first.sourceUrl!,
@@ -492,8 +496,10 @@ class _UpcomingCameraEventBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dateText =
-        VerifiedEventCard.formatDateRange(event.startTime, event.endTime);
+    final dateText = VerifiedEventCard.formatDateRange(
+      event.startTime,
+      event.endTime,
+    );
     final statusLabel = event.statusAt(now).label;
 
     return Container(

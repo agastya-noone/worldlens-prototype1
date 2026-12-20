@@ -7,3 +7,6 @@ fields:
   averageRating: double?
   recentReviews: List<VenueReview>
   reviewLabel: String
+  googleRating: double?
+  googleReviewCount: int?
+  sourcedReviews: List<SourcedReview>?

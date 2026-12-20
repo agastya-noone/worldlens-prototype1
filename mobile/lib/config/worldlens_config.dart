@@ -16,14 +16,6 @@ abstract final class WorldLensConfig {
     'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
   ];
 
-  /// Optional Geoapify Places API key supplied at build time via
-  /// `--dart-define=GEOAPIFY_API_KEY=...`. Never hardcode secrets here.
-  /// When empty, WorldLens automatically uses Overpass without requiring a key.
-  static const String geoapifyApiKey = String.fromEnvironment(
-    'GEOAPIFY_API_KEY',
-    defaultValue: '',
-  );
-
   static const String geoapifyPlacesEndpoint = String.fromEnvironment(
     'WORLDLENS_GEOAPIFY_URL',
     defaultValue: 'https://api.geoapify.com/v2/places',
@@ -38,7 +30,7 @@ abstract final class WorldLensConfig {
   /// before silently falling back to local verified records.
   static const Duration backendReadTimeout = Duration(seconds: 3);
 
-  static const int defaultSearchRadiusMeters = 1000;
+  static const int defaultSearchRadiusMeters = 50000;
   static const double defaultHorizontalFovDegrees = 64.0;
   static const String appUserAgent =
       'WorldLens/1.0 (Android; OpenStreetMap Overpass Discovery)';

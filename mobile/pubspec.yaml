@@ -28,6 +28,8 @@ environment:
 # the latest version available on pub.dev. To see which dependencies have newer
 # versions available, run `flutter pub outdated`.
 dependencies:
+  backend_client:
+    path: ../backend/backend_client
   flutter:
     sdk: flutter
   material_ui: ^1.1.0

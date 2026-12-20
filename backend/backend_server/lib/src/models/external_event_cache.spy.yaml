@@ -1,0 +1,10 @@
+class: ExternalEventCache
+table: external_event_cache
+fields:
+  venueKey: String
+  payload: String
+  refreshedAt: DateTime
+indexes:
+  external_event_venue_idx:
+    fields: venueKey
+    unique: true

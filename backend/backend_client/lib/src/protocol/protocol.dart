@@ -17,9 +17,12 @@ import 'package:serverpod_auth_idp_client/serverpod_auth_idp_client.dart'
     as _iaic;
 import 'package:serverpod_client/serverpod_client.dart' as _isc;
 import 'campus_events_sync_summary.dart' as _ivclelu9;
+import 'external_event_cache.dart' as _imhmmzbr;
+import 'external_venue_cache.dart' as _iqrdcaon;
 import 'greetings/greeting.dart' as _izw8z7ou;
 import 'review_aggregate.dart' as _iyppa3e6;
 import 'review_submission_result.dart' as _i4ihhays;
+import 'sourced_review.dart' as _ihz4oik8;
 import 'venue.dart' as _in4rmfby;
 import 'venue_event.dart' as _i40f1a7v;
 import 'venue_event_sync_result.dart' as _irph9jvr;
@@ -28,9 +31,12 @@ import 'venue_offer.dart' as _iiebe2f9;
 import 'venue_resolution_result.dart' as _iv4irqfa;
 import 'venue_review.dart' as _i9igsiio;
 export 'campus_events_sync_summary.dart';
+export 'external_event_cache.dart';
+export 'external_venue_cache.dart';
 export 'greetings/greeting.dart';
 export 'review_aggregate.dart';
 export 'review_submission_result.dart';
+export 'sourced_review.dart';
 export 'venue.dart';
 export 'venue_event.dart';
 export 'venue_event_sync_result.dart';
@@ -54,9 +60,12 @@ class Protocol extends _isc.SerializationManager
         this,
         types: const [
           _isc.getType<_ivclelu9.CampusEventsSyncSummary>,
+          _isc.getType<_imhmmzbr.ExternalEventCache>,
+          _isc.getType<_iqrdcaon.ExternalVenueCache>,
           _isc.getType<_izw8z7ou.Greeting>,
           _isc.getType<_iyppa3e6.ReviewAggregate>,
           _isc.getType<_i4ihhays.ReviewSubmissionResult>,
+          _isc.getType<_ihz4oik8.SourcedReview>,
           _isc.getType<_in4rmfby.Venue>,
           _isc.getType<_i40f1a7v.VenueEvent>,
           _isc.getType<_irph9jvr.VenueEventSyncResult>,
@@ -65,9 +74,12 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_iv4irqfa.VenueResolutionResult>,
           _isc.getType<_i9igsiio.VenueReview>,
           _isc.getType<_ivclelu9.CampusEventsSyncSummary?>,
+          _isc.getType<_imhmmzbr.ExternalEventCache?>,
+          _isc.getType<_iqrdcaon.ExternalVenueCache?>,
           _isc.getType<_izw8z7ou.Greeting?>,
           _isc.getType<_iyppa3e6.ReviewAggregate?>,
           _isc.getType<_i4ihhays.ReviewSubmissionResult?>,
+          _isc.getType<_ihz4oik8.SourcedReview?>,
           _isc.getType<_in4rmfby.Venue?>,
           _isc.getType<_i40f1a7v.VenueEvent?>,
           _isc.getType<_irph9jvr.VenueEventSyncResult?>,
@@ -80,6 +92,8 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<List<String>>,
           _isc.getType<List<_i40f1a7v.VenueEvent>>,
           _isc.getType<List<_iiebe2f9.VenueOffer>>,
+          _isc.getType<List<_ihz4oik8.SourcedReview>>,
+          _isc.getType<List<_ihz4oik8.SourcedReview>?>,
         ],
         modules: const [
           _iaic.Protocol.new,
@@ -87,9 +101,12 @@ class Protocol extends _isc.SerializationManager
         ],
         classNames: const [
           'CampusEventsSyncSummary',
+          'ExternalEventCache',
+          'ExternalVenueCache',
           'Greeting',
           'ReviewAggregate',
           'ReviewSubmissionResult',
+          'SourcedReview',
           'Venue',
           'VenueEvent',
           'VenueEventSyncResult',
@@ -127,6 +144,12 @@ class Protocol extends _isc.SerializationManager
     if (t == _ivclelu9.CampusEventsSyncSummary) {
       return _ivclelu9.CampusEventsSyncSummary.fromJson(data) as T;
     }
+    if (t == _imhmmzbr.ExternalEventCache) {
+      return _imhmmzbr.ExternalEventCache.fromJson(data) as T;
+    }
+    if (t == _iqrdcaon.ExternalVenueCache) {
+      return _iqrdcaon.ExternalVenueCache.fromJson(data) as T;
+    }
     if (t == _izw8z7ou.Greeting) {
       return _izw8z7ou.Greeting.fromJson(data) as T;
     }
@@ -135,6 +158,9 @@ class Protocol extends _isc.SerializationManager
     }
     if (t == _i4ihhays.ReviewSubmissionResult) {
       return _i4ihhays.ReviewSubmissionResult.fromJson(data) as T;
+    }
+    if (t == _ihz4oik8.SourcedReview) {
+      return _ihz4oik8.SourcedReview.fromJson(data) as T;
     }
     if (t == _in4rmfby.Venue) {
       return _in4rmfby.Venue.fromJson(data) as T;
@@ -163,6 +189,14 @@ class Protocol extends _isc.SerializationManager
               : null)
           as T;
     }
+    if (t == _isc.getType<_imhmmzbr.ExternalEventCache?>()) {
+      return (data != null ? _imhmmzbr.ExternalEventCache.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_iqrdcaon.ExternalVenueCache?>()) {
+      return (data != null ? _iqrdcaon.ExternalVenueCache.fromJson(data) : null)
+          as T;
+    }
     if (t == _isc.getType<_izw8z7ou.Greeting?>()) {
       return (data != null ? _izw8z7ou.Greeting.fromJson(data) : null) as T;
     }
@@ -174,6 +208,10 @@ class Protocol extends _isc.SerializationManager
       return (data != null
               ? _i4ihhays.ReviewSubmissionResult.fromJson(data)
               : null)
+          as T;
+    }
+    if (t == _isc.getType<_ihz4oik8.SourcedReview?>()) {
+      return (data != null ? _ihz4oik8.SourcedReview.fromJson(data) : null)
           as T;
     }
     if (t == _isc.getType<_in4rmfby.Venue?>()) {
@@ -231,6 +269,20 @@ class Protocol extends _isc.SerializationManager
               .toList()
           as T;
     }
+    if (t == List<_ihz4oik8.SourcedReview>) {
+      return (data as List)
+              .map((e) => deserialize<_ihz4oik8.SourcedReview>(e))
+              .toList()
+          as T;
+    }
+    if (t == _isc.getType<List<_ihz4oik8.SourcedReview>?>()) {
+      return (data != null
+              ? (data as List)
+                    .map((e) => deserialize<_ihz4oik8.SourcedReview>(e))
+                    .toList()
+              : null)
+          as T;
+    }
     final modules = deserializationMetadata.modulesForDeserialization(
       t,
       className: rawDataClassName,
@@ -247,9 +299,12 @@ class Protocol extends _isc.SerializationManager
   static String? getClassNameForType(Type type) {
     return switch (type) {
       _ivclelu9.CampusEventsSyncSummary => 'CampusEventsSyncSummary',
+      _imhmmzbr.ExternalEventCache => 'ExternalEventCache',
+      _iqrdcaon.ExternalVenueCache => 'ExternalVenueCache',
       _izw8z7ou.Greeting => 'Greeting',
       _iyppa3e6.ReviewAggregate => 'ReviewAggregate',
       _i4ihhays.ReviewSubmissionResult => 'ReviewSubmissionResult',
+      _ihz4oik8.SourcedReview => 'SourcedReview',
       _in4rmfby.Venue => 'Venue',
       _i40f1a7v.VenueEvent => 'VenueEvent',
       _irph9jvr.VenueEventSyncResult => 'VenueEventSyncResult',
@@ -273,12 +328,18 @@ class Protocol extends _isc.SerializationManager
     switch (data) {
       case _ivclelu9.CampusEventsSyncSummary():
         return 'CampusEventsSyncSummary';
+      case _imhmmzbr.ExternalEventCache():
+        return 'ExternalEventCache';
+      case _iqrdcaon.ExternalVenueCache():
+        return 'ExternalVenueCache';
       case _izw8z7ou.Greeting():
         return 'Greeting';
       case _iyppa3e6.ReviewAggregate():
         return 'ReviewAggregate';
       case _i4ihhays.ReviewSubmissionResult():
         return 'ReviewSubmissionResult';
+      case _ihz4oik8.SourcedReview():
+        return 'SourcedReview';
       case _in4rmfby.Venue():
         return 'Venue';
       case _i40f1a7v.VenueEvent():
@@ -318,6 +379,12 @@ class Protocol extends _isc.SerializationManager
     if (dataClassName == 'CampusEventsSyncSummary') {
       return deserialize<_ivclelu9.CampusEventsSyncSummary>(data['data']);
     }
+    if (dataClassName == 'ExternalEventCache') {
+      return deserialize<_imhmmzbr.ExternalEventCache>(data['data']);
+    }
+    if (dataClassName == 'ExternalVenueCache') {
+      return deserialize<_iqrdcaon.ExternalVenueCache>(data['data']);
+    }
     if (dataClassName == 'Greeting') {
       return deserialize<_izw8z7ou.Greeting>(data['data']);
     }
@@ -326,6 +393,9 @@ class Protocol extends _isc.SerializationManager
     }
     if (dataClassName == 'ReviewSubmissionResult') {
       return deserialize<_i4ihhays.ReviewSubmissionResult>(data['data']);
+    }
+    if (dataClassName == 'SourcedReview') {
+      return deserialize<_ihz4oik8.SourcedReview>(data['data']);
     }
     if (dataClassName == 'Venue') {
       return deserialize<_in4rmfby.Venue>(data['data']);

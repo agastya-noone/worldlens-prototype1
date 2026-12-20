@@ -34,10 +34,10 @@ class OverpassNearbyPlacesRepository implements VenueRepository {
     this.rateLimitCooldown = const Duration(seconds: 30),
     this.venueCatalog = const VerifiedVenueCatalog(),
     DateTime Function()? clock,
-  })  : _client = client ?? http.Client(),
-        _ownsClient = client == null,
-        _endpoints = _resolveEndpoints(endpoint, endpoints),
-        _clock = clock ?? DateTime.now;
+  }) : _client = client ?? http.Client(),
+       _ownsClient = client == null,
+       _endpoints = _resolveEndpoints(endpoint, endpoints),
+       _clock = clock ?? DateTime.now;
 
   static const String defaultEndpoint = WorldLensConfig.overpassEndpoint;
 
@@ -125,7 +125,8 @@ class OverpassNearbyPlacesRepository implements VenueRepository {
     final key = _RequestKey(latitude, longitude, safeRadius);
     if (_inFlightRequest != null && _inFlightKey != null) {
       final sameRadius = _inFlightKey!.radius == safeRadius;
-      final closeEnough = GeoMath.distanceMeters(
+      final closeEnough =
+          GeoMath.distanceMeters(
             _inFlightKey!.lat,
             _inFlightKey!.lng,
             latitude,
@@ -133,7 +134,9 @@ class OverpassNearbyPlacesRepository implements VenueRepository {
           ) <
           cacheDistanceMeters;
       if (sameRadius && closeEnough) {
-        _debugLog('Coalescing concurrent Overpass request (radius=${safeRadius}m)');
+        _debugLog(
+          'Coalescing concurrent Overpass request (radius=${safeRadius}m)',
+        );
         return _inFlightRequest!;
       }
     }
@@ -155,7 +158,8 @@ class OverpassNearbyPlacesRepository implements VenueRepository {
       }
       throw const NearbyPlacesException(
         type: NearbyPlacesFailureType.rateLimited,
-        message: 'Nearby places service is busy. Please wait a moment and retry.',
+        message:
+            'Nearby places service is busy. Please wait a moment and retry.',
       );
     }
 
@@ -260,8 +264,7 @@ class OverpassNearbyPlacesRepository implements VenueRepository {
         );
         lastError = const NearbyPlacesException(
           type: NearbyPlacesFailureType.networkUnavailable,
-          message:
-              'Unable to reach OpenStreetMap right now. Check connection and retry.',
+          message: 'Unable to reach OpenStreetMap right now. Check connection and retry.',
         );
         continue;
       }
@@ -306,13 +309,8 @@ class OverpassNearbyPlacesRepository implements VenueRepository {
           maxRadiusMeters: radiusMeters,
         );
       } on NearbyPlacesException catch (e) {
-        _debugLog(
-          'Overpass parse error: host=${endpoint.host} type=${e.type}',
-        );
-        _logMalformedBodyDiagnostic(
-          endpoint: endpoint,
-          response: response,
-        );
+        _debugLog('Overpass parse error: host=${endpoint.host} type=${e.type}');
+        _logMalformedBodyDiagnostic(endpoint: endpoint, response: response);
         lastError = e;
         continue;
       }
@@ -349,6 +347,29 @@ class OverpassNearbyPlacesRepository implements VenueRepository {
 
     if (lastError?.type == NearbyPlacesFailureType.rateLimited) {
       _rateLimitedUntil = _clock().add(rateLimitCooldown);
+    }
+
+    final cached = _cache;
+    if (cached != null &&
+        cached.radiusMeters == radiusMeters &&
+        GeoMath.distanceMeters(
+              cached.latitude,
+              cached.longitude,
+              latitude,
+              longitude,
+            ) <
+            cacheDistanceMeters) {
+      return NearbyPlacesResult(
+        places: _reprojectAndSort(
+          cached.places,
+          latitude: latitude,
+          longitude: longitude,
+          maxRadiusMeters: radiusMeters,
+        ),
+        fetchedAt: cached.fetchedAt,
+        radiusMeters: radiusMeters,
+        fromCache: true,
+      );
     }
 
     throw lastError ??
@@ -388,8 +409,9 @@ class OverpassNearbyPlacesRepository implements VenueRepository {
       if (decoded is Map<String, dynamic>) {
         final keys = decoded.keys.toList(growable: false);
         final hasElements = decoded.containsKey('elements');
-        final elementsType =
-            hasElements ? decoded['elements'].runtimeType.toString() : 'absent';
+        final elementsType = hasElements
+            ? decoded['elements'].runtimeType.toString()
+            : 'absent';
         _debugLog(
           'Diagnostic jsonKeys=$keys hasElements=$hasElements '
           'elementsType=$elementsType',
@@ -575,11 +597,7 @@ out center tags;
       (key, value) => MapEntry(key.toString(), value?.toString() ?? ''),
     );
 
-    final name = _firstNonEmpty([
-      tags['name'],
-      tags['name:en'],
-      tags['brand'],
-    ]);
+    final name = _firstNonEmpty([tags['name'], tags['name:en'], tags['brand']]);
     if (name == null) {
       // Do not fabricate names for unnamed OSM nodes/ways.
       return null;
@@ -672,7 +690,10 @@ out center tags;
         amenity == 'ice_cream' ||
         amenity == 'bakery' ||
         shop == 'bakery') {
-      return (NearbyPlaceCategory.restaurant, _humanizeTag(amenity.isNotEmpty ? amenity : shop));
+      return (
+        NearbyPlaceCategory.restaurant,
+        _humanizeTag(amenity.isNotEmpty ? amenity : shop),
+      );
     }
 
     if (amenity == 'cinema') {
@@ -695,7 +716,9 @@ out center tags;
       );
     }
 
-    if (shop == 'mall' || shop == 'department_store' || amenity == 'marketplace') {
+    if (shop == 'mall' ||
+        shop == 'department_store' ||
+        amenity == 'marketplace') {
       return (
         NearbyPlaceCategory.mall,
         _humanizeTag(shop.isNotEmpty ? shop : amenity),
@@ -730,7 +753,8 @@ out center tags;
       return (NearbyPlaceCategory.attraction, _humanizeTag(tourism));
     }
 
-    final fallback = _firstNonEmpty([amenity, leisure, tourism, shop]) ?? 'Venue';
+    final fallback =
+        _firstNonEmpty([amenity, leisure, tourism, shop]) ?? 'Venue';
     return (NearbyPlaceCategory.other, _humanizeTag(fallback));
   }
 

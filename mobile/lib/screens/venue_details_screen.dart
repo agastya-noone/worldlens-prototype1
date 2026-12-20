@@ -13,6 +13,7 @@ import '../places/venue_intelligence_repository.dart';
 import '../theme/worldlens_colors.dart';
 import '../theme/worldlens_theme.dart';
 import '../widgets/community_reviews_section.dart';
+import '../widgets/external_reviews_section.dart';
 import '../widgets/nearby_place_icon.dart';
 import '../widgets/verified_event_card.dart';
 
@@ -67,7 +68,8 @@ class _VenueDetailsScreenState extends State<VenueDetailsScreen> {
   }
 
   Future<void> _loadIntelligence() async {
-    final repo = widget.intelligenceRepository ??
+    final repo =
+        widget.intelligenceRepository ??
         widget.appState?.venueIntelligenceRepository ??
         const UnconnectedVenueIntelligenceRepository();
     try {
@@ -115,11 +117,12 @@ class _VenueDetailsScreenState extends State<VenueDetailsScreen> {
 
     setState(() {
       _syncingLiveEvents = false;
-      _liveSyncMessage = outcome.message ??
+      _liveSyncMessage =
+          outcome.message ??
           (outcome.succeeded
               ? (outcome.eventsAdded > 0 || outcome.eventsUpdated > 0
-                  ? 'Synced ${outcome.eventsAdded} new, ${outcome.eventsUpdated} updated.'
-                  : 'Events are already up to date.')
+                    ? 'Synced ${outcome.eventsAdded} new, ${outcome.eventsUpdated} updated.'
+                    : 'Events are already up to date.')
               : 'Showing local verified events.');
     });
   }
@@ -236,8 +239,9 @@ class _VenueDetailsScreenState extends State<VenueDetailsScreen> {
                             final saved = state.isVenueSaved(place.id);
                             return _CircleBarButton(
                               icon: LucideIcons.bookmark,
-                              tooltip:
-                                  saved ? 'Remove saved venue' : 'Save venue',
+                              tooltip: saved
+                                  ? 'Remove saved venue'
+                                  : 'Save venue',
                               iconColor: saved
                                   ? WorldLensColors.limePulse
                                   : WorldLensColors.warmWhite,
@@ -549,6 +553,7 @@ class _VenueDetailsScreenState extends State<VenueDetailsScreen> {
                     const SizedBox(height: 24),
 
                     // Community Reviews Section (explicitly separate from verified ratings)
+                    ExternalReviewsSection(snapshot: _intelligence),
                     CommunityReviewsSection(
                       venueKey: place.id,
                       backendService: _resolveBackendService(state),
@@ -952,8 +957,8 @@ class _InfoRow extends StatelessWidget {
                         color: hasValue && onTap != null
                             ? WorldLensColors.limePulse
                             : (hasValue
-                                ? WorldLensColors.softText
-                                : WorldLensColors.muted),
+                                  ? WorldLensColors.softText
+                                  : WorldLensColors.muted),
                       ),
               ),
             ],

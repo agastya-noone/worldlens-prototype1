@@ -4,3 +4,4 @@ fields:
   venue: Venue?
   matchedAlias: String?
   message: String?
+  source: String?

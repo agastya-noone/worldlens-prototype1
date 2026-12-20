@@ -18,9 +18,12 @@ import 'package:serverpod_auth_core_server/serverpod_auth_core_server.dart'
 import 'package:serverpod_auth_idp_server/serverpod_auth_idp_server.dart'
     as _iais;
 import 'campus_events_sync_summary.dart' as _ivclelu9;
+import 'external_event_cache.dart' as _imhmmzbr;
+import 'external_venue_cache.dart' as _iqrdcaon;
 import 'greetings/greeting.dart' as _izw8z7ou;
 import 'review_aggregate.dart' as _iyppa3e6;
 import 'review_submission_result.dart' as _i4ihhays;
+import 'sourced_review.dart' as _ihz4oik8;
 import 'venue.dart' as _in4rmfby;
 import 'venue_event.dart' as _i40f1a7v;
 import 'venue_event_sync_result.dart' as _irph9jvr;
@@ -29,9 +32,12 @@ import 'venue_offer.dart' as _iiebe2f9;
 import 'venue_resolution_result.dart' as _iv4irqfa;
 import 'venue_review.dart' as _i9igsiio;
 export 'campus_events_sync_summary.dart';
+export 'external_event_cache.dart';
+export 'external_venue_cache.dart';
 export 'greetings/greeting.dart';
 export 'review_aggregate.dart';
 export 'review_submission_result.dart';
+export 'sourced_review.dart';
 export 'venue.dart';
 export 'venue_event.dart';
 export 'venue_event_sync_result.dart';
@@ -54,9 +60,12 @@ class Protocol extends _is.DatabaseSerializationManager
         this,
         types: const [
           _is.getType<_ivclelu9.CampusEventsSyncSummary>,
+          _is.getType<_imhmmzbr.ExternalEventCache>,
+          _is.getType<_iqrdcaon.ExternalVenueCache>,
           _is.getType<_izw8z7ou.Greeting>,
           _is.getType<_iyppa3e6.ReviewAggregate>,
           _is.getType<_i4ihhays.ReviewSubmissionResult>,
+          _is.getType<_ihz4oik8.SourcedReview>,
           _is.getType<_in4rmfby.Venue>,
           _is.getType<_i40f1a7v.VenueEvent>,
           _is.getType<_irph9jvr.VenueEventSyncResult>,
@@ -65,9 +74,12 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_iv4irqfa.VenueResolutionResult>,
           _is.getType<_i9igsiio.VenueReview>,
           _is.getType<_ivclelu9.CampusEventsSyncSummary?>,
+          _is.getType<_imhmmzbr.ExternalEventCache?>,
+          _is.getType<_iqrdcaon.ExternalVenueCache?>,
           _is.getType<_izw8z7ou.Greeting?>,
           _is.getType<_iyppa3e6.ReviewAggregate?>,
           _is.getType<_i4ihhays.ReviewSubmissionResult?>,
+          _is.getType<_ihz4oik8.SourcedReview?>,
           _is.getType<_in4rmfby.Venue?>,
           _is.getType<_i40f1a7v.VenueEvent?>,
           _is.getType<_irph9jvr.VenueEventSyncResult?>,
@@ -80,6 +92,8 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<List<String>>,
           _is.getType<List<_i40f1a7v.VenueEvent>>,
           _is.getType<List<_iiebe2f9.VenueOffer>>,
+          _is.getType<List<_ihz4oik8.SourcedReview>>,
+          _is.getType<List<_ihz4oik8.SourcedReview>?>,
         ],
         modules: const [
           _iais.Protocol.new,
@@ -88,9 +102,12 @@ class Protocol extends _is.DatabaseSerializationManager
         ],
         classNames: const [
           'CampusEventsSyncSummary',
+          'ExternalEventCache',
+          'ExternalVenueCache',
           'Greeting',
           'ReviewAggregate',
           'ReviewSubmissionResult',
+          'SourcedReview',
           'Venue',
           'VenueEvent',
           'VenueEventSyncResult',
@@ -109,6 +126,118 @@ class Protocol extends _is.DatabaseSerializationManager
   ];
 
   static List<_isp.TableDefinition> get _ownTableDefinitions => [
+    _isp.TableDefinition(
+      name: 'external_event_cache',
+      dartName: 'ExternalEventCache',
+      schema: 'public',
+      module: 'backend',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'venueKey',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'payload',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'refreshedAt',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+        ),
+      ],
+      foreignKeys: [],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'external_event_venue_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'venueKey',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
+      name: 'external_venue_cache',
+      dartName: 'ExternalVenueCache',
+      schema: 'public',
+      module: 'backend',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'queryKey',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'venueKey',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'provider',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'externalId',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'refreshedAt',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+        ),
+      ],
+      foreignKeys: [],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'external_venue_query_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'queryKey',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
     _isp.TableDefinition(
       name: 'venue',
       dartName: 'Venue',
@@ -546,6 +675,12 @@ class Protocol extends _is.DatabaseSerializationManager
     if (t == _ivclelu9.CampusEventsSyncSummary) {
       return _ivclelu9.CampusEventsSyncSummary.fromJson(data) as T;
     }
+    if (t == _imhmmzbr.ExternalEventCache) {
+      return _imhmmzbr.ExternalEventCache.fromJson(data) as T;
+    }
+    if (t == _iqrdcaon.ExternalVenueCache) {
+      return _iqrdcaon.ExternalVenueCache.fromJson(data) as T;
+    }
     if (t == _izw8z7ou.Greeting) {
       return _izw8z7ou.Greeting.fromJson(data) as T;
     }
@@ -554,6 +689,9 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (t == _i4ihhays.ReviewSubmissionResult) {
       return _i4ihhays.ReviewSubmissionResult.fromJson(data) as T;
+    }
+    if (t == _ihz4oik8.SourcedReview) {
+      return _ihz4oik8.SourcedReview.fromJson(data) as T;
     }
     if (t == _in4rmfby.Venue) {
       return _in4rmfby.Venue.fromJson(data) as T;
@@ -582,6 +720,14 @@ class Protocol extends _is.DatabaseSerializationManager
               : null)
           as T;
     }
+    if (t == _is.getType<_imhmmzbr.ExternalEventCache?>()) {
+      return (data != null ? _imhmmzbr.ExternalEventCache.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_iqrdcaon.ExternalVenueCache?>()) {
+      return (data != null ? _iqrdcaon.ExternalVenueCache.fromJson(data) : null)
+          as T;
+    }
     if (t == _is.getType<_izw8z7ou.Greeting?>()) {
       return (data != null ? _izw8z7ou.Greeting.fromJson(data) : null) as T;
     }
@@ -593,6 +739,10 @@ class Protocol extends _is.DatabaseSerializationManager
       return (data != null
               ? _i4ihhays.ReviewSubmissionResult.fromJson(data)
               : null)
+          as T;
+    }
+    if (t == _is.getType<_ihz4oik8.SourcedReview?>()) {
+      return (data != null ? _ihz4oik8.SourcedReview.fromJson(data) : null)
           as T;
     }
     if (t == _is.getType<_in4rmfby.Venue?>()) {
@@ -650,6 +800,20 @@ class Protocol extends _is.DatabaseSerializationManager
               .toList()
           as T;
     }
+    if (t == List<_ihz4oik8.SourcedReview>) {
+      return (data as List)
+              .map((e) => deserialize<_ihz4oik8.SourcedReview>(e))
+              .toList()
+          as T;
+    }
+    if (t == _is.getType<List<_ihz4oik8.SourcedReview>?>()) {
+      return (data != null
+              ? (data as List)
+                    .map((e) => deserialize<_ihz4oik8.SourcedReview>(e))
+                    .toList()
+              : null)
+          as T;
+    }
     final modules = deserializationMetadata.modulesForDeserialization(
       t,
       className: rawDataClassName,
@@ -666,9 +830,12 @@ class Protocol extends _is.DatabaseSerializationManager
   static String? getClassNameForType(Type type) {
     return switch (type) {
       _ivclelu9.CampusEventsSyncSummary => 'CampusEventsSyncSummary',
+      _imhmmzbr.ExternalEventCache => 'ExternalEventCache',
+      _iqrdcaon.ExternalVenueCache => 'ExternalVenueCache',
       _izw8z7ou.Greeting => 'Greeting',
       _iyppa3e6.ReviewAggregate => 'ReviewAggregate',
       _i4ihhays.ReviewSubmissionResult => 'ReviewSubmissionResult',
+      _ihz4oik8.SourcedReview => 'SourcedReview',
       _in4rmfby.Venue => 'Venue',
       _i40f1a7v.VenueEvent => 'VenueEvent',
       _irph9jvr.VenueEventSyncResult => 'VenueEventSyncResult',
@@ -692,12 +859,18 @@ class Protocol extends _is.DatabaseSerializationManager
     switch (data) {
       case _ivclelu9.CampusEventsSyncSummary():
         return 'CampusEventsSyncSummary';
+      case _imhmmzbr.ExternalEventCache():
+        return 'ExternalEventCache';
+      case _iqrdcaon.ExternalVenueCache():
+        return 'ExternalVenueCache';
       case _izw8z7ou.Greeting():
         return 'Greeting';
       case _iyppa3e6.ReviewAggregate():
         return 'ReviewAggregate';
       case _i4ihhays.ReviewSubmissionResult():
         return 'ReviewSubmissionResult';
+      case _ihz4oik8.SourcedReview():
+        return 'SourcedReview';
       case _in4rmfby.Venue():
         return 'Venue';
       case _i40f1a7v.VenueEvent():
@@ -741,6 +914,12 @@ class Protocol extends _is.DatabaseSerializationManager
     if (dataClassName == 'CampusEventsSyncSummary') {
       return deserialize<_ivclelu9.CampusEventsSyncSummary>(data['data']);
     }
+    if (dataClassName == 'ExternalEventCache') {
+      return deserialize<_imhmmzbr.ExternalEventCache>(data['data']);
+    }
+    if (dataClassName == 'ExternalVenueCache') {
+      return deserialize<_iqrdcaon.ExternalVenueCache>(data['data']);
+    }
     if (dataClassName == 'Greeting') {
       return deserialize<_izw8z7ou.Greeting>(data['data']);
     }
@@ -749,6 +928,9 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (dataClassName == 'ReviewSubmissionResult') {
       return deserialize<_i4ihhays.ReviewSubmissionResult>(data['data']);
+    }
+    if (dataClassName == 'SourcedReview') {
+      return deserialize<_ihz4oik8.SourcedReview>(data['data']);
     }
     if (dataClassName == 'Venue') {
       return deserialize<_in4rmfby.Venue>(data['data']);
@@ -818,6 +1000,10 @@ class Protocol extends _is.DatabaseSerializationManager
       }
     }
     switch (t) {
+      case _imhmmzbr.ExternalEventCache:
+        return _imhmmzbr.ExternalEventCache.t;
+      case _iqrdcaon.ExternalVenueCache:
+        return _iqrdcaon.ExternalVenueCache.t;
       case _in4rmfby.Venue:
         return _in4rmfby.Venue.t;
       case _i40f1a7v.VenueEvent:
