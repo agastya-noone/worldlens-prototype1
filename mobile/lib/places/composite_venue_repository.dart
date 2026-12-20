@@ -22,12 +22,14 @@ class CompositeVenueRepository implements VenueRepository {
     required this.fallbackRepository,
     this.venueCatalog = const VerifiedVenueCatalog(),
     this.dedupeDistanceMeters = 50.0,
+    this.maxResults = 120,
   });
 
   final GeoapifyNearbyPlacesRepository? geoapifyRepository;
   final NearbyPlacesRepository fallbackRepository;
   final VerifiedVenueCatalog venueCatalog;
   final double dedupeDistanceMeters;
+  final int maxResults;
 
   @override
   Future<NearbyPlacesResult> fetchNearby({
@@ -102,8 +104,10 @@ class CompositeVenueRepository implements VenueRepository {
       userLongitude: longitude,
       maxRadiusMeters: radiusMeters,
     );
+    final capped =
+        merged.length > maxResults ? merged.take(maxResults).toList() : merged;
 
-    final hasVerified = merged.any((p) => p.isVerified);
+    final hasVerified = capped.any((p) => p.isVerified);
     final attribution = _buildAttribution(
       externalAttribution: usedGeoapify
           ? GeoapifyNearbyPlacesRepository.attributionText
@@ -112,7 +116,7 @@ class CompositeVenueRepository implements VenueRepository {
     );
 
     return NearbyPlacesResult(
-      places: merged,
+      places: capped,
       fetchedAt: externalResult.fetchedAt,
       radiusMeters: radiusMeters,
       fromCache: externalResult.fromCache,

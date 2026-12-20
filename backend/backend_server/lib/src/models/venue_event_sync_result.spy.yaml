@@ -1,0 +1,11 @@
+class: VenueEventSyncResult
+fields:
+  venueKey: String
+  sourceUrl: String
+  status: String
+  eventsFound: int
+  eventsAdded: int
+  eventsUpdated: int
+  eventsSkippedVerified: int
+  errorMessage: String?
+  syncedAt: DateTime

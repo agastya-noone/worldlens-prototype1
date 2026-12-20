@@ -1,0 +1,8 @@
+class: CampusEventsSyncSummary
+fields:
+  venuesAttempted: int
+  venuesSucceeded: int
+  totalAdded: int
+  totalUpdated: int
+  results: List<VenueEventSyncResult>
+  syncedAt: DateTime

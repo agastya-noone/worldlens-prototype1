@@ -42,8 +42,23 @@ class ReviewSubmitOutcome {
   final String? errorMessage;
 }
 
+/// Result of triggering `EventSyncEndpoint.syncVenueEvents` from mobile.
+class LiveEventSyncOutcome {
+  const LiveEventSyncOutcome({
+    required this.succeeded,
+    this.eventsAdded = 0,
+    this.eventsUpdated = 0,
+    this.message,
+  });
+
+  final bool succeeded;
+  final int eventsAdded;
+  final int eventsUpdated;
+  final String? message;
+}
+
 /// Typed boundary connecting Flutter to the generated Serverpod
-/// `backend_client` (`client.venue` and `client.review`).
+/// `backend_client` (`client.venue`, `client.review`, and `client.eventSync`).
 ///
 /// Kept free of manual HTTP/JSON serialization so a thin generated-client
 /// adapter plugs in directly once `serverpod generate` completes and
@@ -56,6 +71,8 @@ abstract class WorldLensBackendGateway {
   Future<RemoteVenueIntelligencePayload?> fetchIntelligence(
     String venueKeyOrAlias,
   );
+
+  Future<LiveEventSyncOutcome> syncVenueEvents(String venueKey);
 
   Future<ReviewSubmitOutcome> submitReview({
     required String venueKey,
@@ -89,6 +106,14 @@ class UnconnectedBackendGateway implements WorldLensBackendGateway {
     String venueKeyOrAlias,
   ) async {
     return null;
+  }
+
+  @override
+  Future<LiveEventSyncOutcome> syncVenueEvents(String venueKey) async {
+    return const LiveEventSyncOutcome(
+      succeeded: false,
+      message: 'Live event sync unavailable — showing local verified records.',
+    );
   }
 
   @override
@@ -269,6 +294,39 @@ class WorldLensBackendService {
       return result;
     } catch (_) {
       return null;
+    }
+  }
+
+  /// Triggers an explicit server-side campus webpage scrape via
+  /// `EventSyncEndpoint.syncVenueEvents` capped strictly at 6 seconds.
+  /// Never throws; falls back cleanly to local records when offline.
+  Future<LiveEventSyncOutcome> syncVenueEventsWithTimeout(
+    String venueKey, {
+    Duration timeout = const Duration(seconds: 6),
+  }) async {
+    if (_disposed || !gateway.isConnected) {
+      return const LiveEventSyncOutcome(
+        succeeded: false,
+        message: 'Live event sync unavailable — showing local verified records.',
+      );
+    }
+    try {
+      final outcome =
+          await gateway.syncVenueEvents(venueKey).timeout(timeout);
+      if (!_disposed && outcome.succeeded) {
+        _isReady = true;
+      }
+      return outcome;
+    } on TimeoutException {
+      return const LiveEventSyncOutcome(
+        succeeded: false,
+        message: 'Live sync timed out (6s) — showing cached records.',
+      );
+    } catch (_) {
+      return const LiveEventSyncOutcome(
+        succeeded: false,
+        message: 'Could not reach campus events service — using local data.',
+      );
     }
   }
 

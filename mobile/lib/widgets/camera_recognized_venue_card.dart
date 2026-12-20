@@ -6,10 +6,12 @@ import 'package:material_ui/material_ui.dart';
 import '../camera/venue_signage_recognizer.dart';
 import '../models/venue_event.dart';
 import '../places/geo_math.dart';
+import '../places/venue_action_launcher.dart';
 import '../places/venue_intelligence_repository.dart';
 import '../theme/worldlens_colors.dart';
 import '../theme/worldlens_theme.dart';
 import 'nearby_place_icon.dart';
+import 'verified_event_card.dart';
 
 /// Polished floating card shown over the live camera preview when a building
 /// or campus signboard has been **visually recognized via on-device OCR**.
@@ -25,6 +27,7 @@ class CameraRecognizedVenueCard extends StatefulWidget {
     required this.onClear,
     required this.onRescan,
     this.isScanning = false,
+    this.actionLauncher,
   });
 
   final SignageRecognitionResult result;
@@ -33,6 +36,7 @@ class CameraRecognizedVenueCard extends StatefulWidget {
   final VoidCallback onClear;
   final VoidCallback onRescan;
   final bool isScanning;
+  final VenueActionLauncher? actionLauncher;
 
   @override
   State<CameraRecognizedVenueCard> createState() =>
@@ -89,8 +93,8 @@ class _CameraRecognizedVenueCardState extends State<CameraRecognizedVenueCard> {
 
   String _buildSummaryLine(int eventCount, int offersCount) {
     final eventsText = eventCount == 0
-        ? 'No verified active events yet'
-        : '$eventCount verified event${eventCount == 1 ? '' : 's'}';
+        ? 'No upcoming events yet'
+        : '$eventCount upcoming/active event${eventCount == 1 ? '' : 's'}';
     final offersText = offersCount == 0
         ? 'No verified offers yet'
         : '$offersCount offer${offersCount == 1 ? '' : 's'}';
@@ -367,42 +371,18 @@ class _CameraRecognizedVenueCardState extends State<CameraRecognizedVenueCard> {
                     )
                   else ...[
                     if (visibleEvents.isNotEmpty) ...[
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: WorldLensColors.graphite,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: WorldLensColors.limePulse
-                                .withValues(alpha: 0.3),
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(
-                              LucideIcons.calendar,
-                              size: 13,
-                              color: WorldLensColors.limePulse,
-                            ),
-                            const SizedBox(width: 7),
-                            Expanded(
-                              child: Text(
-                                '${visibleEvents.first.title} · ${visibleEvents.first.statusAt(now).label}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: WorldLensTypography.mono(
-                                  size: 11,
-                                  weight: FontWeight.w500,
-                                  color: WorldLensColors.warmWhite,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
+                      _UpcomingCameraEventBox(
+                        event: visibleEvents.first,
+                        now: now,
+                        onOpenSource: visibleEvents.first.sourceUrl != null
+                            ? () {
+                                final launcher = widget.actionLauncher ??
+                                    const UrlLauncherVenueActionLauncher();
+                                launcher.openWebsite(
+                                  visibleEvents.first.sourceUrl!,
+                                );
+                              }
+                            : null,
                       ),
                       const SizedBox(height: 8),
                     ],
@@ -487,6 +467,122 @@ class _CameraRecognizedVenueCardState extends State<CameraRecognizedVenueCard> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _UpcomingCameraEventBox extends StatelessWidget {
+  const _UpcomingCameraEventBox({
+    required this.event,
+    required this.now,
+    this.onOpenSource,
+  });
+
+  final VenueEvent event;
+  final DateTime now;
+  final VoidCallback? onOpenSource;
+
+  String? _domainLabel(String rawUrl) {
+    final uri = Uri.tryParse(rawUrl);
+    if (uri == null || uri.host.isEmpty) return null;
+    final host = uri.host.toLowerCase();
+    return host.startsWith('www.') ? host.substring(4) : host;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dateText =
+        VerifiedEventCard.formatDateRange(event.startTime, event.endTime);
+    final statusLabel = event.statusAt(now).label;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: WorldLensColors.graphite,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: WorldLensColors.limePulse.withValues(alpha: 0.35),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                LucideIcons.calendar,
+                size: 13,
+                color: WorldLensColors.limePulse,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  event.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: WorldLensTypography.display(
+                    size: 13,
+                    weight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              Text(
+                statusLabel,
+                style: WorldLensTypography.mono(
+                  size: 10,
+                  color: WorldLensColors.limePulse,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 3),
+          Text(
+            dateText,
+            style: WorldLensTypography.mono(
+              size: 10,
+              color: WorldLensColors.stone,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            event.description,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: WorldLensTypography.body(
+              size: 11,
+              color: WorldLensColors.softText,
+              height: 1.35,
+            ),
+          ),
+          if (onOpenSource != null && event.sourceUrl != null) ...[
+            const SizedBox(height: 6),
+            GestureDetector(
+              onTap: onOpenSource,
+              behavior: HitTestBehavior.opaque,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    _domainLabel(event.sourceUrl!) ?? 'Official site',
+                    style: WorldLensTypography.mono(
+                      size: 10,
+                      weight: FontWeight.w600,
+                      color: WorldLensColors.limePulse,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  const Icon(
+                    LucideIcons.externalLink,
+                    size: 11,
+                    color: WorldLensColors.limePulse,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

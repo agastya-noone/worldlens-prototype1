@@ -214,24 +214,34 @@ class VerifiedEventCard extends StatelessWidget {
                     GestureDetector(
                       onTap: onOpenSource,
                       behavior: HitTestBehavior.opaque,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            'Official site',
-                            style: WorldLensTypography.body(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: WorldLensColors.limeDim,
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              _domainLabel(event.sourceUrl!) ?? 'Official site',
+                              style: WorldLensTypography.mono(
+                                size: 10,
+                                weight: FontWeight.w600,
+                                color: WorldLensColors.limePulse,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            const Icon(
+                              LucideIcons.externalLink,
                               size: 11,
-                              weight: FontWeight.w600,
                               color: WorldLensColors.limePulse,
                             ),
-                          ),
-                          const SizedBox(width: 4),
-                          const Icon(
-                            LucideIcons.externalLink,
-                            size: 12,
-                            color: WorldLensColors.limePulse,
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ],
@@ -242,6 +252,13 @@ class VerifiedEventCard extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  static String? _domainLabel(String rawUrl) {
+    final uri = Uri.tryParse(rawUrl);
+    if (uri == null || uri.host.isEmpty) return null;
+    final host = uri.host.toLowerCase();
+    return host.startsWith('www.') ? host.substring(4) : host;
   }
 
   /// Formats an event date range without inventing clock times.

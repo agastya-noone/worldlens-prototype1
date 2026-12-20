@@ -16,8 +16,28 @@ import 'package:serverpod_auth_core_client/serverpod_auth_core_client.dart'
 import 'package:serverpod_auth_idp_client/serverpod_auth_idp_client.dart'
     as _iaic;
 import 'package:serverpod_client/serverpod_client.dart' as _isc;
+import 'campus_events_sync_summary.dart' as _ivclelu9;
 import 'greetings/greeting.dart' as _izw8z7ou;
+import 'review_aggregate.dart' as _iyppa3e6;
+import 'review_submission_result.dart' as _i4ihhays;
+import 'venue.dart' as _in4rmfby;
+import 'venue_event.dart' as _i40f1a7v;
+import 'venue_event_sync_result.dart' as _irph9jvr;
+import 'venue_intelligence.dart' as _ikojze8w;
+import 'venue_offer.dart' as _iiebe2f9;
+import 'venue_resolution_result.dart' as _iv4irqfa;
+import 'venue_review.dart' as _i9igsiio;
+export 'campus_events_sync_summary.dart';
 export 'greetings/greeting.dart';
+export 'review_aggregate.dart';
+export 'review_submission_result.dart';
+export 'venue.dart';
+export 'venue_event.dart';
+export 'venue_event_sync_result.dart';
+export 'venue_intelligence.dart';
+export 'venue_offer.dart';
+export 'venue_resolution_result.dart';
+export 'venue_review.dart';
 export 'client.dart';
 
 class Protocol extends _isc.SerializationManager
@@ -33,14 +53,51 @@ class Protocol extends _isc.SerializationManager
       _isc.ProtocolDeserialization.cached(
         this,
         types: const [
+          _isc.getType<_ivclelu9.CampusEventsSyncSummary>,
           _isc.getType<_izw8z7ou.Greeting>,
+          _isc.getType<_iyppa3e6.ReviewAggregate>,
+          _isc.getType<_i4ihhays.ReviewSubmissionResult>,
+          _isc.getType<_in4rmfby.Venue>,
+          _isc.getType<_i40f1a7v.VenueEvent>,
+          _isc.getType<_irph9jvr.VenueEventSyncResult>,
+          _isc.getType<_ikojze8w.VenueIntelligence>,
+          _isc.getType<_iiebe2f9.VenueOffer>,
+          _isc.getType<_iv4irqfa.VenueResolutionResult>,
+          _isc.getType<_i9igsiio.VenueReview>,
+          _isc.getType<_ivclelu9.CampusEventsSyncSummary?>,
           _isc.getType<_izw8z7ou.Greeting?>,
+          _isc.getType<_iyppa3e6.ReviewAggregate?>,
+          _isc.getType<_i4ihhays.ReviewSubmissionResult?>,
+          _isc.getType<_in4rmfby.Venue?>,
+          _isc.getType<_i40f1a7v.VenueEvent?>,
+          _isc.getType<_irph9jvr.VenueEventSyncResult?>,
+          _isc.getType<_ikojze8w.VenueIntelligence?>,
+          _isc.getType<_iiebe2f9.VenueOffer?>,
+          _isc.getType<_iv4irqfa.VenueResolutionResult?>,
+          _isc.getType<_i9igsiio.VenueReview?>,
+          _isc.getType<List<_irph9jvr.VenueEventSyncResult>>,
+          _isc.getType<List<_i9igsiio.VenueReview>>,
+          _isc.getType<List<String>>,
+          _isc.getType<List<_i40f1a7v.VenueEvent>>,
+          _isc.getType<List<_iiebe2f9.VenueOffer>>,
         ],
         modules: const [
           _iaic.Protocol.new,
           _iacc.Protocol.new,
         ],
-        classNames: const ['Greeting'],
+        classNames: const [
+          'CampusEventsSyncSummary',
+          'Greeting',
+          'ReviewAggregate',
+          'ReviewSubmissionResult',
+          'Venue',
+          'VenueEvent',
+          'VenueEventSyncResult',
+          'VenueIntelligence',
+          'VenueOffer',
+          'VenueResolutionResult',
+          'VenueReview',
+        ],
       );
 
   static String? getClassNameFromObjectJson(dynamic data) =>
@@ -67,11 +124,112 @@ class Protocol extends _isc.SerializationManager
       }
     }
 
+    if (t == _ivclelu9.CampusEventsSyncSummary) {
+      return _ivclelu9.CampusEventsSyncSummary.fromJson(data) as T;
+    }
     if (t == _izw8z7ou.Greeting) {
       return _izw8z7ou.Greeting.fromJson(data) as T;
     }
+    if (t == _iyppa3e6.ReviewAggregate) {
+      return _iyppa3e6.ReviewAggregate.fromJson(data) as T;
+    }
+    if (t == _i4ihhays.ReviewSubmissionResult) {
+      return _i4ihhays.ReviewSubmissionResult.fromJson(data) as T;
+    }
+    if (t == _in4rmfby.Venue) {
+      return _in4rmfby.Venue.fromJson(data) as T;
+    }
+    if (t == _i40f1a7v.VenueEvent) {
+      return _i40f1a7v.VenueEvent.fromJson(data) as T;
+    }
+    if (t == _irph9jvr.VenueEventSyncResult) {
+      return _irph9jvr.VenueEventSyncResult.fromJson(data) as T;
+    }
+    if (t == _ikojze8w.VenueIntelligence) {
+      return _ikojze8w.VenueIntelligence.fromJson(data) as T;
+    }
+    if (t == _iiebe2f9.VenueOffer) {
+      return _iiebe2f9.VenueOffer.fromJson(data) as T;
+    }
+    if (t == _iv4irqfa.VenueResolutionResult) {
+      return _iv4irqfa.VenueResolutionResult.fromJson(data) as T;
+    }
+    if (t == _i9igsiio.VenueReview) {
+      return _i9igsiio.VenueReview.fromJson(data) as T;
+    }
+    if (t == _isc.getType<_ivclelu9.CampusEventsSyncSummary?>()) {
+      return (data != null
+              ? _ivclelu9.CampusEventsSyncSummary.fromJson(data)
+              : null)
+          as T;
+    }
     if (t == _isc.getType<_izw8z7ou.Greeting?>()) {
       return (data != null ? _izw8z7ou.Greeting.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_iyppa3e6.ReviewAggregate?>()) {
+      return (data != null ? _iyppa3e6.ReviewAggregate.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_i4ihhays.ReviewSubmissionResult?>()) {
+      return (data != null
+              ? _i4ihhays.ReviewSubmissionResult.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _isc.getType<_in4rmfby.Venue?>()) {
+      return (data != null ? _in4rmfby.Venue.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_i40f1a7v.VenueEvent?>()) {
+      return (data != null ? _i40f1a7v.VenueEvent.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_irph9jvr.VenueEventSyncResult?>()) {
+      return (data != null
+              ? _irph9jvr.VenueEventSyncResult.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _isc.getType<_ikojze8w.VenueIntelligence?>()) {
+      return (data != null ? _ikojze8w.VenueIntelligence.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_iiebe2f9.VenueOffer?>()) {
+      return (data != null ? _iiebe2f9.VenueOffer.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_iv4irqfa.VenueResolutionResult?>()) {
+      return (data != null
+              ? _iv4irqfa.VenueResolutionResult.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _isc.getType<_i9igsiio.VenueReview?>()) {
+      return (data != null ? _i9igsiio.VenueReview.fromJson(data) : null) as T;
+    }
+    if (t == List<_irph9jvr.VenueEventSyncResult>) {
+      return (data as List)
+              .map((e) => deserialize<_irph9jvr.VenueEventSyncResult>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_i9igsiio.VenueReview>) {
+      return (data as List)
+              .map((e) => deserialize<_i9igsiio.VenueReview>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<String>) {
+      return (data as List).map((e) => deserialize<String>(e)).toList() as T;
+    }
+    if (t == List<_i40f1a7v.VenueEvent>) {
+      return (data as List)
+              .map((e) => deserialize<_i40f1a7v.VenueEvent>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_iiebe2f9.VenueOffer>) {
+      return (data as List)
+              .map((e) => deserialize<_iiebe2f9.VenueOffer>(e))
+              .toList()
+          as T;
     }
     final modules = deserializationMetadata.modulesForDeserialization(
       t,
@@ -88,7 +246,17 @@ class Protocol extends _isc.SerializationManager
 
   static String? getClassNameForType(Type type) {
     return switch (type) {
+      _ivclelu9.CampusEventsSyncSummary => 'CampusEventsSyncSummary',
       _izw8z7ou.Greeting => 'Greeting',
+      _iyppa3e6.ReviewAggregate => 'ReviewAggregate',
+      _i4ihhays.ReviewSubmissionResult => 'ReviewSubmissionResult',
+      _in4rmfby.Venue => 'Venue',
+      _i40f1a7v.VenueEvent => 'VenueEvent',
+      _irph9jvr.VenueEventSyncResult => 'VenueEventSyncResult',
+      _ikojze8w.VenueIntelligence => 'VenueIntelligence',
+      _iiebe2f9.VenueOffer => 'VenueOffer',
+      _iv4irqfa.VenueResolutionResult => 'VenueResolutionResult',
+      _i9igsiio.VenueReview => 'VenueReview',
       _ => null,
     };
   }
@@ -103,8 +271,28 @@ class Protocol extends _isc.SerializationManager
     }
 
     switch (data) {
+      case _ivclelu9.CampusEventsSyncSummary():
+        return 'CampusEventsSyncSummary';
       case _izw8z7ou.Greeting():
         return 'Greeting';
+      case _iyppa3e6.ReviewAggregate():
+        return 'ReviewAggregate';
+      case _i4ihhays.ReviewSubmissionResult():
+        return 'ReviewSubmissionResult';
+      case _in4rmfby.Venue():
+        return 'Venue';
+      case _i40f1a7v.VenueEvent():
+        return 'VenueEvent';
+      case _irph9jvr.VenueEventSyncResult():
+        return 'VenueEventSyncResult';
+      case _ikojze8w.VenueIntelligence():
+        return 'VenueIntelligence';
+      case _iiebe2f9.VenueOffer():
+        return 'VenueOffer';
+      case _iv4irqfa.VenueResolutionResult():
+        return 'VenueResolutionResult';
+      case _i9igsiio.VenueReview():
+        return 'VenueReview';
     }
     className = _iaic.Protocol().getClassNameForObject(data);
     if (className != null) {
@@ -127,8 +315,38 @@ class Protocol extends _isc.SerializationManager
     if (dataClassName is! String) {
       return super.deserializeByClassName(data);
     }
+    if (dataClassName == 'CampusEventsSyncSummary') {
+      return deserialize<_ivclelu9.CampusEventsSyncSummary>(data['data']);
+    }
     if (dataClassName == 'Greeting') {
       return deserialize<_izw8z7ou.Greeting>(data['data']);
+    }
+    if (dataClassName == 'ReviewAggregate') {
+      return deserialize<_iyppa3e6.ReviewAggregate>(data['data']);
+    }
+    if (dataClassName == 'ReviewSubmissionResult') {
+      return deserialize<_i4ihhays.ReviewSubmissionResult>(data['data']);
+    }
+    if (dataClassName == 'Venue') {
+      return deserialize<_in4rmfby.Venue>(data['data']);
+    }
+    if (dataClassName == 'VenueEvent') {
+      return deserialize<_i40f1a7v.VenueEvent>(data['data']);
+    }
+    if (dataClassName == 'VenueEventSyncResult') {
+      return deserialize<_irph9jvr.VenueEventSyncResult>(data['data']);
+    }
+    if (dataClassName == 'VenueIntelligence') {
+      return deserialize<_ikojze8w.VenueIntelligence>(data['data']);
+    }
+    if (dataClassName == 'VenueOffer') {
+      return deserialize<_iiebe2f9.VenueOffer>(data['data']);
+    }
+    if (dataClassName == 'VenueResolutionResult') {
+      return deserialize<_iv4irqfa.VenueResolutionResult>(data['data']);
+    }
+    if (dataClassName == 'VenueReview') {
+      return deserialize<_i9igsiio.VenueReview>(data['data']);
     }
     if (dataClassName.startsWith('serverpod_auth_idp.')) {
       return _iaic.Protocol().deserializeByClassName({

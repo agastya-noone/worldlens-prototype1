@@ -454,6 +454,8 @@ class _CameraScreenState extends State<CameraScreen>
                         key: ValueKey(visualMatch.venue.id),
                         result: visualMatch,
                         intelligenceRepository: _intelligenceRepository,
+                        actionLauncher:
+                            WorldLensStateScope.maybeOf(context)?.actionLauncher,
                         isScanning: isScanning,
                         onViewDetails: () =>
                             _openVisualVenueDetails(visualMatch),

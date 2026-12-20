@@ -45,27 +45,32 @@ class VenueEndpoint extends Endpoint {
       );
     }
 
+    // Return both organizer-verified events and scraped official-site notices
+    // stored in PostgreSQL (never scrapes live inside getIntelligence()).
     final events = await VenueEvent.db.find(
       session,
-      where: (t) =>
-          t.venueKey.equals(venue.venueKey) & t.isVerified.equals(true),
-      orderBy: (t) => t.startAt,
-      orderDescending: false,
+      where: (t) => t.venueKey.equals(venue.venueKey),
+      orderBy: (t) => t.startAt.asc(),
     );
+    // Keep verified events pinned ahead of scraped notices.
+    events.sort((a, b) {
+      if (a.isVerified != b.isVerified) {
+        return a.isVerified ? -1 : 1;
+      }
+      return a.startAt.compareTo(b.startAt);
+    });
 
     final offers = await VenueOffer.db.find(
       session,
       where: (t) =>
           t.venueKey.equals(venue.venueKey) & t.isVerified.equals(true),
-      orderBy: (t) => t.validUntil,
-      orderDescending: false,
+      orderBy: (t) => t.validUntil.asc(),
     );
 
     final allReviews = await VenueReview.db.find(
       session,
       where: (t) => t.venueKey.equals(venue.venueKey),
-      orderBy: (t) => t.createdAt,
-      orderDescending: true,
+      orderBy: (t) => t.createdAt.desc(),
     );
 
     final reviewCount = allReviews.length;

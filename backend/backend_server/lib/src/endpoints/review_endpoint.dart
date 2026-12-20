@@ -142,8 +142,7 @@ class ReviewEndpoint extends Endpoint {
     final allReviews = await VenueReview.db.find(
       session,
       where: (t) => t.venueKey.equals(venueKey),
-      orderBy: (t) => t.createdAt,
-      orderDescending: true,
+      orderBy: (t) => t.createdAt.desc(),
     );
 
     final count = allReviews.length;

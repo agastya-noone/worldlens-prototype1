@@ -34,21 +34,32 @@ CancelableTimer _defaultTimerFactory(
 /// pass (`CameraController.takePicture()` → `ThrottledSignageScanner.scanFile`).
 typedef PerformSingleScan = Future<SignageRecognitionResult?> Function();
 
-/// Lifecycle-aware safe Auto-Scan scheduler with anti-flicker venue locking.
+/// Lifecycle-aware safe Auto-Scan scheduler with a **presence-aware
+/// anti-flicker venue lock**.
 ///
 /// Key guarantees:
-/// - **Auto-Scan defaults ON** with a **2.5-second** cooldown measured *after*
-///   the previous scan finishes (no queued callbacks or overlapping scans).
+/// - **Auto-Scan defaults ON** with a **2.5-second** completion-based interval
+///   (no queued callbacks or overlapping captures).
 /// - **Still capture only** — delegates exclusively to [performScan] (never
 ///   continuous image streaming).
-/// - **Anti-flicker venue lock** — a successful visual venue match immediately
-///   pauses Auto-Scan until the user explicitly taps `Clear` or `Rescan`.
+/// - **Presence-aware anti-flicker lock**:
+///   - Same venue recognized → resets miss/switch counters and retains the
+///     exact existing match without flickering.
+///   - 1 missed scan → retains the card (anti-flicker).
+///   - 2 consecutive misses → dismisses the card and restores nearby discovery.
+///   - 1 detection of a different venue → retains the current locked venue.
+///   - 2 consecutive consistent detections of the same different venue →
+///     switches smoothly to the new venue.
+/// - **Auto-Scan OFF** stops all automatic presence verification; the locked
+///   card stays until manual `Clear` or `Rescan`.
 /// - **Strict lifecycle safety** — pauses when inactive, backgrounded, camera
 ///   not ready, screen hidden, or disposed.
 class AutoScanController extends ChangeNotifier {
   AutoScanController({
     required PerformSingleScan performScan,
     this.interval = const Duration(milliseconds: 2500),
+    this.missesToDismiss = 2,
+    this.detectionsToSwitch = 2,
     bool initialAutoScanEnabled = true,
     bool initialCameraReady = false,
     bool initialScreenActive = true,
@@ -65,6 +76,12 @@ class AutoScanController extends ChangeNotifier {
 
   final PerformSingleScan _performScan;
   final Duration interval;
+
+  /// Consecutive misses required to auto-dismiss the locked venue card.
+  final int missesToDismiss;
+
+  /// Consecutive consistent detections required to switch to a different venue.
+  final int detectionsToSwitch;
   final ScanTimerFactory _timerFactory;
 
   bool _autoScanEnabled;
@@ -76,6 +93,9 @@ class AutoScanController extends ChangeNotifier {
   int _scanGeneration = 0;
 
   SignageRecognitionResult? _lockedMatch;
+  int _consecutiveMisses = 0;
+  String? _pendingSwitchVenueId;
+  int _pendingSwitchCount = 0;
   String? _feedbackMessage;
   CancelableTimer? _timer;
 
@@ -87,18 +107,20 @@ class AutoScanController extends ChangeNotifier {
   bool get isDisposed => _disposed;
   bool get isVenueLocked => _lockedMatch != null;
   bool get hasScheduledTimer => _timer != null;
+  int get consecutiveMisses => _consecutiveMisses;
+  int get pendingSwitchCount => _pendingSwitchCount;
   SignageRecognitionResult? get lockedMatch => _lockedMatch;
   String? get feedbackMessage => _feedbackMessage;
 
-  /// True only when every precondition for automatic scanning is satisfied.
+  /// True whenever automatic discovery OR low-rate presence verification is
+  /// permitted to run.
   bool get canAutoScanNow =>
       !_disposed &&
       _autoScanEnabled &&
       _isScreenActive &&
       _isAppInForeground &&
       _isCameraReady &&
-      !_isScanning &&
-      !isVenueLocked;
+      !_isScanning;
 
   void setAutoScanEnabled(bool enabled) {
     if (_disposed || _autoScanEnabled == enabled) return;
@@ -141,6 +163,7 @@ class AutoScanController extends ChangeNotifier {
   void clearLock() {
     if (_disposed) return;
     _lockedMatch = null;
+    _resetPresenceCounters();
     _feedbackMessage = null;
     _syncScheduling();
     _safeNotify();
@@ -149,15 +172,14 @@ class AutoScanController extends ChangeNotifier {
   /// Executes one immediate manual still-capture OCR scan.
   ///
   /// If a venue is currently locked (intentional `Rescan`), releases the
-  /// previous lock before scanning so a new match replaces it, or returns to
-  /// normal nearby/geofence state when nothing matches.
+  /// previous lock before scanning so a new match replaces it immediately, or
+  /// returns to normal nearby/geofence state when nothing matches.
   Future<SignageRecognitionResult?> triggerManualScan() async {
     if (_disposed || !_isCameraReady || _isScanning) return null;
 
     _cancelTimer();
-    if (_lockedMatch != null) {
-      _lockedMatch = null;
-    }
+    _lockedMatch = null;
+    _resetPresenceCounters();
     _feedbackMessage = null;
     return _runScan(isManual: true);
   }
@@ -169,7 +191,9 @@ class AutoScanController extends ChangeNotifier {
     _cancelTimer();
     final generation = ++_scanGeneration;
     _isScanning = true;
-    _feedbackMessage = null;
+    if (isManual) {
+      _feedbackMessage = null;
+    }
     _safeNotify();
 
     SignageRecognitionResult? match;
@@ -183,18 +207,43 @@ class AutoScanController extends ChangeNotifier {
       if (!_disposed && generation == _scanGeneration) {
         _isScanning = false;
 
-        if (match != null) {
-          _lockedMatch = match;
-          _feedbackMessage = null;
-        } else if (failedWithError) {
-          if (isManual) {
+        if (isManual || _lockedMatch == null) {
+          if (match != null) {
+            _lockedMatch = match;
+            _resetPresenceCounters();
+            _feedbackMessage = null;
+          } else if (failedWithError && isManual) {
             _feedbackMessage = 'Could not scan building sign. Please retry.';
+          } else if (isManual) {
+            _feedbackMessage = 'No matching venue found';
           }
         } else {
-          // Only show no-match feedback banner for deliberate manual scans or
-          // quietly leave nearby mode uncluttered on auto-scan misses.
-          if (isManual) {
-            _feedbackMessage = 'No matching venue found';
+          // Presence-aware anti-flicker update while a venue is locked.
+          if (match == null) {
+            _pendingSwitchVenueId = null;
+            _pendingSwitchCount = 0;
+            _consecutiveMisses++;
+            if (_consecutiveMisses >= missesToDismiss) {
+              _lockedMatch = null;
+              _resetPresenceCounters();
+            }
+          } else if (match.venue.id == _lockedMatch!.venue.id) {
+            // Same venue confirmed — reset counters, keep exact existing card.
+            _resetPresenceCounters();
+          } else {
+            // Different venue spotted — require consecutive agreement before switching.
+            _consecutiveMisses = 0;
+            if (_pendingSwitchVenueId == match.venue.id) {
+              _pendingSwitchCount++;
+            } else {
+              _pendingSwitchVenueId = match.venue.id;
+              _pendingSwitchCount = 1;
+            }
+            if (_pendingSwitchCount >= detectionsToSwitch) {
+              _lockedMatch = match;
+              _resetPresenceCounters();
+              _feedbackMessage = null;
+            }
           }
         }
 
@@ -204,6 +253,12 @@ class AutoScanController extends ChangeNotifier {
     }
 
     return match;
+  }
+
+  void _resetPresenceCounters() {
+    _consecutiveMisses = 0;
+    _pendingSwitchVenueId = null;
+    _pendingSwitchCount = 0;
   }
 
   void _syncScheduling() {

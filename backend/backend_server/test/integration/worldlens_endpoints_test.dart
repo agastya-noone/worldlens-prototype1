@@ -19,7 +19,7 @@ void main() {
 
       final venues = await Venue.db.find(session);
       final events = await VenueEvent.db.find(session);
-      expect(venues.length, 4);
+      expect(venues.length, 5);
       expect(
         venues.map((v) => v.venueKey).toSet(),
         {
@@ -27,6 +27,7 @@ void main() {
           WorldLensSeed.cmrtcKey,
           WorldLensSeed.jntuhKey,
           WorldLensSeed.vnrVjietKey,
+          WorldLensSeed.iitBombayKey,
         },
       );
       expect(events.length, 1);

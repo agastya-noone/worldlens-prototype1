@@ -42,6 +42,8 @@ class VenueDetailsScreen extends StatefulWidget {
 class _VenueDetailsScreenState extends State<VenueDetailsScreen> {
   VenueIntelligenceSnapshot? _intelligence;
   bool _loadingIntelligence = true;
+  bool _syncingLiveEvents = false;
+  String? _liveSyncMessage;
   bool _localSavedFallback = false;
   bool _copiedNotice = false;
   WorldLensBackendService? _ownedBackendService;
@@ -92,6 +94,34 @@ class _VenueDetailsScreenState extends State<VenueDetailsScreen> {
     return widget.actionLauncher ??
         _resolveState(context)?.actionLauncher ??
         const UrlLauncherVenueActionLauncher();
+  }
+
+  Future<void> _handleRefreshLiveEvents(WorldLensAppState? state) async {
+    if (_syncingLiveEvents) return;
+    setState(() {
+      _syncingLiveEvents = true;
+      _liveSyncMessage = null;
+    });
+
+    final backend = _resolveBackendService(state);
+    final outcome = await backend.syncVenueEventsWithTimeout(
+      widget.place.id,
+      timeout: const Duration(seconds: 6),
+    );
+    if (!mounted) return;
+
+    await _loadIntelligence();
+    if (!mounted) return;
+
+    setState(() {
+      _syncingLiveEvents = false;
+      _liveSyncMessage = outcome.message ??
+          (outcome.succeeded
+              ? (outcome.eventsAdded > 0 || outcome.eventsUpdated > 0
+                  ? 'Synced ${outcome.eventsAdded} new, ${outcome.eventsUpdated} updated.'
+                  : 'Events are already up to date.')
+              : 'Showing local verified events.');
+    });
   }
 
   Future<void> _handleBookmark(BuildContext context) async {
@@ -453,13 +483,63 @@ class _VenueDetailsScreenState extends State<VenueDetailsScreen> {
                     const SizedBox(height: 20),
 
                     // Events & Offers Intelligence Section (strictly non-fabricated)
-                    Text(
-                      'Events & offers',
-                      style: WorldLensTypography.display(
-                        size: 18,
-                        weight: FontWeight.w600,
-                      ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Events & offers',
+                            style: WorldLensTypography.display(
+                              size: 18,
+                              weight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        TextButton.icon(
+                          onPressed: _syncingLiveEvents
+                              ? null
+                              : () => _handleRefreshLiveEvents(state),
+                          style: TextButton.styleFrom(
+                            foregroundColor: WorldLensColors.limePulse,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          icon: _syncingLiveEvents
+                              ? const SizedBox(
+                                  width: 12,
+                                  height: 12,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 1.8,
+                                    color: WorldLensColors.limePulse,
+                                  ),
+                                )
+                              : const Icon(LucideIcons.refreshCw, size: 13),
+                          label: Text(
+                            _syncingLiveEvents
+                                ? 'Syncing…'
+                                : 'Refresh Live Events',
+                            style: WorldLensTypography.body(
+                              size: 11,
+                              weight: FontWeight.w600,
+                              color: WorldLensColors.limePulse,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
+                    if (_liveSyncMessage != null) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        _liveSyncMessage!,
+                        style: WorldLensTypography.body(
+                          size: 11,
+                          color: WorldLensColors.stone,
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 12),
                     _IntelligenceSection(
                       loading: _loadingIntelligence,

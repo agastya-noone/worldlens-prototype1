@@ -2,6 +2,9 @@ class: VenueEvent
 table: venue_event
 fields:
   venueKey: String
+  identityKey: String?
+  sourceType: String
+  hasVerifiedDate: bool
   title: String
   description: String
   startAt: DateTime
@@ -13,3 +16,6 @@ fields:
 indexes:
   venue_event_key_dates_idx:
     fields: venueKey, startAt, endAt
+  venue_event_identity_unique_idx:
+    fields: identityKey
+    unique: true

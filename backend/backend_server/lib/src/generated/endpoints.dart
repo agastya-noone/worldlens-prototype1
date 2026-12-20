@@ -17,6 +17,9 @@ import 'package:serverpod_auth_idp_server/serverpod_auth_idp_server.dart'
     as _iais;
 import '../auth/email_idp_endpoint.dart' as _iuc1hd5t;
 import '../auth/jwt_refresh_endpoint.dart' as _inwq3ztq;
+import '../endpoints/event_sync_endpoint.dart' as _izo8b0em;
+import '../endpoints/review_endpoint.dart' as _iflc9oj8;
+import '../endpoints/venue_endpoint.dart' as _im3sz6ep;
 import '../greetings/greeting_endpoint.dart' as _il624ik7;
 
 class Endpoints extends _is.EndpointDispatch {
@@ -42,6 +45,24 @@ class Endpoints extends _is.EndpointDispatch {
         ..initialize(
           server,
           'jwtRefresh',
+          null,
+        ),
+      'eventSync': _izo8b0em.EventSyncEndpoint()
+        ..initialize(
+          server,
+          'eventSync',
+          null,
+        ),
+      'review': _iflc9oj8.ReviewEndpoint()
+        ..initialize(
+          server,
+          'review',
+          null,
+        ),
+      'venue': _im3sz6ep.VenueEndpoint()
+        ..initialize(
+          server,
+          'venue',
           null,
         ),
       'greeting': _il624ik7.GreetingEndpoint()
@@ -342,6 +363,159 @@ class Endpoints extends _is.EndpointDispatch {
                         session,
                         refreshToken: params['refreshToken'],
                       ),
+        ),
+      },
+    );
+    connectors['eventSync'] = _is.EndpointConnector(
+      name: 'eventSync',
+      endpoint: endpoints['eventSync']!,
+      methodConnectors: {
+        'syncVenueEvents': _is.MethodConnector(
+          name: 'syncVenueEvents',
+          params: {
+            'venueKey': _is.ParameterDescription(
+              name: 'venueKey',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['eventSync'] as _izo8b0em.EventSyncEndpoint)
+                  .syncVenueEvents(
+                    session,
+                    params['venueKey'],
+                  ),
+        ),
+        'syncAllCampusEvents': _is.MethodConnector(
+          name: 'syncAllCampusEvents',
+          params: {},
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['eventSync'] as _izo8b0em.EventSyncEndpoint)
+                  .syncAllCampusEvents(session),
+        ),
+      },
+    );
+    connectors['review'] = _is.EndpointConnector(
+      name: 'review',
+      endpoint: endpoints['review']!,
+      methodConnectors: {
+        'submitReview': _is.MethodConnector(
+          name: 'submitReview',
+          params: {
+            'venueKey': _is.ParameterDescription(
+              name: 'venueKey',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'reviewerName': _is.ParameterDescription(
+              name: 'reviewerName',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'rating': _is.ParameterDescription(
+              name: 'rating',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+            'reviewText': _is.ParameterDescription(
+              name: 'reviewText',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'clientSubmissionId': _is.ParameterDescription(
+              name: 'clientSubmissionId',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['review'] as _iflc9oj8.ReviewEndpoint)
+                  .submitReview(
+                    session,
+                    venueKey: params['venueKey'],
+                    reviewerName: params['reviewerName'],
+                    rating: params['rating'],
+                    reviewText: params['reviewText'],
+                    clientSubmissionId: params['clientSubmissionId'],
+                  ),
+        ),
+        'getReviews': _is.MethodConnector(
+          name: 'getReviews',
+          params: {
+            'venueKey': _is.ParameterDescription(
+              name: 'venueKey',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'limit': _is.ParameterDescription(
+              name: 'limit',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['review'] as _iflc9oj8.ReviewEndpoint).getReviews(
+                    session,
+                    params['venueKey'],
+                    params['limit'],
+                  ),
+        ),
+      },
+    );
+    connectors['venue'] = _is.EndpointConnector(
+      name: 'venue',
+      endpoint: endpoints['venue']!,
+      methodConnectors: {
+        'resolveVenue': _is.MethodConnector(
+          name: 'resolveVenue',
+          params: {
+            'query': _is.ParameterDescription(
+              name: 'query',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['venue'] as _im3sz6ep.VenueEndpoint).resolveVenue(
+                    session,
+                    params['query'],
+                  ),
+        ),
+        'getIntelligence': _is.MethodConnector(
+          name: 'getIntelligence',
+          params: {
+            'venueKeyOrAlias': _is.ParameterDescription(
+              name: 'venueKeyOrAlias',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['venue'] as _im3sz6ep.VenueEndpoint)
+                  .getIntelligence(
+                    session,
+                    params['venueKeyOrAlias'],
+                  ),
         ),
       },
     );

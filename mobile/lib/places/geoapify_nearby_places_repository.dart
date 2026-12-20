@@ -106,7 +106,7 @@ class GeoapifyNearbyPlacesRepository implements VenueRepository {
       );
     }
 
-    final safeRadius = radiusMeters.clamp(100, 5000);
+    final safeRadius = radiusMeters.clamp(100, 50000);
     final now = _clock();
 
     if (!forceRefresh && _cache != null && _cache!.radiusMeters == safeRadius) {

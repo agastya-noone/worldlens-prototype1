@@ -34,7 +34,15 @@ class NearbyPlacesController extends ChangeNotifier {
   final NearbyPlacesRepository _repository;
   final double autoRefreshDistanceMeters;
 
-  static const List<int> availableRadiiMeters = [500, 1000, 2000];
+  static const List<int> availableRadiiMeters = [
+    500,
+    1000,
+    2000,
+    5000,
+    10000,
+    25000,
+    50000,
+  ];
 
   NearbyPlacesStatus _status = NearbyPlacesStatus.idle;
   List<NearbyPlace> _allPlaces = const [];

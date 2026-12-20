@@ -13,8 +13,20 @@
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'dart:async' as _ida;
 import 'dart:io' as _idi;
+import 'package:backend_server/src/generated/campus_events_sync_summary.dart'
+    as _i86mxwlb;
 import 'package:backend_server/src/generated/greetings/greeting.dart'
     as _i3t7vpvc;
+import 'package:backend_server/src/generated/review_aggregate.dart'
+    as _ioj085pn;
+import 'package:backend_server/src/generated/review_submission_result.dart'
+    as _iiwcf6mh;
+import 'package:backend_server/src/generated/venue_event_sync_result.dart'
+    as _i55ovcan;
+import 'package:backend_server/src/generated/venue_intelligence.dart'
+    as _i94yd7py;
+import 'package:backend_server/src/generated/venue_resolution_result.dart'
+    as _i246ww1g;
 import 'package:serverpod/serverpod.dart' as _is;
 import 'package:serverpod_auth_core_server/serverpod_auth_core_server.dart'
     as _iacs;
@@ -158,6 +170,12 @@ class TestEndpoints {
 
   late final _JwtRefreshEndpoint jwtRefresh;
 
+  late final _EventSyncEndpoint eventSync;
+
+  late final _ReviewEndpoint review;
+
+  late final _VenueEndpoint venue;
+
   late final _GreetingEndpoint greeting;
 }
 
@@ -173,6 +191,18 @@ class _InternalTestEndpoints extends TestEndpoints
       serializationManager,
     );
     jwtRefresh = _JwtRefreshEndpoint(
+      endpoints,
+      serializationManager,
+    );
+    eventSync = _EventSyncEndpoint(
+      endpoints,
+      serializationManager,
+    );
+    review = _ReviewEndpoint(
+      endpoints,
+      serializationManager,
+    );
+    venue = _VenueEndpoint(
       endpoints,
       serializationManager,
     );
@@ -625,6 +655,240 @@ class _JwtRefreshEndpoint {
                   _localCallContext.arguments,
                 )
                 as _ida.Future<_iacs.AuthSuccess>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+}
+
+class _EventSyncEndpoint {
+  _EventSyncEndpoint(
+    this._endpointDispatch,
+    this._serializationManager,
+  );
+
+  final _is.EndpointDispatch _endpointDispatch;
+
+  final _is.SerializationManager _serializationManager;
+
+  _ida.Future<_i55ovcan.VenueEventSyncResult> syncVenueEvents(
+    _ist.TestSessionBuilder sessionBuilder,
+    String venueKey,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'eventSync',
+            method: 'syncVenueEvents',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'eventSync',
+          methodName: 'syncVenueEvents',
+          parameters: _ist.testObjectToJson({'venueKey': venueKey}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_i55ovcan.VenueEventSyncResult>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_i86mxwlb.CampusEventsSyncSummary> syncAllCampusEvents(
+    _ist.TestSessionBuilder sessionBuilder,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'eventSync',
+            method: 'syncAllCampusEvents',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'eventSync',
+          methodName: 'syncAllCampusEvents',
+          parameters: _ist.testObjectToJson({}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_i86mxwlb.CampusEventsSyncSummary>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+}
+
+class _ReviewEndpoint {
+  _ReviewEndpoint(
+    this._endpointDispatch,
+    this._serializationManager,
+  );
+
+  final _is.EndpointDispatch _endpointDispatch;
+
+  final _is.SerializationManager _serializationManager;
+
+  _ida.Future<_iiwcf6mh.ReviewSubmissionResult> submitReview(
+    _ist.TestSessionBuilder sessionBuilder, {
+    required String venueKey,
+    required String reviewerName,
+    required int rating,
+    required String reviewText,
+    required String clientSubmissionId,
+  }) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'review',
+            method: 'submitReview',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'review',
+          methodName: 'submitReview',
+          parameters: _ist.testObjectToJson({
+            'venueKey': venueKey,
+            'reviewerName': reviewerName,
+            'rating': rating,
+            'reviewText': reviewText,
+            'clientSubmissionId': clientSubmissionId,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_iiwcf6mh.ReviewSubmissionResult>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_ioj085pn.ReviewAggregate> getReviews(
+    _ist.TestSessionBuilder sessionBuilder,
+    String venueKey,
+    int limit,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'review',
+            method: 'getReviews',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'review',
+          methodName: 'getReviews',
+          parameters: _ist.testObjectToJson({
+            'venueKey': venueKey,
+            'limit': limit,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_ioj085pn.ReviewAggregate>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+}
+
+class _VenueEndpoint {
+  _VenueEndpoint(
+    this._endpointDispatch,
+    this._serializationManager,
+  );
+
+  final _is.EndpointDispatch _endpointDispatch;
+
+  final _is.SerializationManager _serializationManager;
+
+  _ida.Future<_i246ww1g.VenueResolutionResult> resolveVenue(
+    _ist.TestSessionBuilder sessionBuilder,
+    String query,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'venue',
+            method: 'resolveVenue',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'venue',
+          methodName: 'resolveVenue',
+          parameters: _ist.testObjectToJson({'query': query}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_i246ww1g.VenueResolutionResult>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_i94yd7py.VenueIntelligence> getIntelligence(
+    _ist.TestSessionBuilder sessionBuilder,
+    String venueKeyOrAlias,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'venue',
+            method: 'getIntelligence',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'venue',
+          methodName: 'getIntelligence',
+          parameters: _ist.testObjectToJson({
+            'venueKeyOrAlias': venueKeyOrAlias,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_i94yd7py.VenueIntelligence>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();

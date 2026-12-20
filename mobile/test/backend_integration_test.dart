@@ -11,6 +11,7 @@ import 'package:worldlens/data/verified_venues.dart';
 import 'package:worldlens/models/community_review.dart';
 import 'package:worldlens/places/venue_intelligence_repository.dart';
 import 'package:worldlens/repositories/offer_repository.dart';
+import 'package:worldlens/screens/venue_details_screen.dart';
 import 'package:worldlens/theme/worldlens_theme.dart';
 import 'package:worldlens/widgets/community_reviews_section.dart';
 
@@ -55,6 +56,15 @@ class _FakeBackendGateway implements WorldLensBackendGateway {
       return intelligenceHandler!(venueKeyOrAlias);
     }
     return null;
+  }
+
+  @override
+  Future<LiveEventSyncOutcome> syncVenueEvents(String venueKey) async {
+    return const LiveEventSyncOutcome(
+      succeeded: true,
+      eventsAdded: 1,
+      eventsUpdated: 0,
+    );
   }
 
   @override
@@ -327,5 +337,77 @@ void main() {
       expect(find.text('No community reviews yet'), findsOneWidget);
       expect(find.textContaining('/ 5'), findsNothing);
     });
+
+    test('syncVenueEventsWithTimeout caps live scrape sync safely', () async {
+      final slowGateway = _SlowSyncGateway();
+      final service = WorldLensBackendService(gateway: slowGateway);
+      addTearDown(service.dispose);
+
+      final outcome = await service.syncVenueEventsWithTimeout(
+        VerifiedVenueCatalog.cbitCanonicalId,
+        timeout: const Duration(milliseconds: 25),
+      );
+      expect(outcome.succeeded, isFalse);
+      expect(outcome.message, contains('timed out'));
+    });
+
+    testWidgets(
+        'VenueDetailsScreen shows sync error message and keeps YUGMORA \'26 visible',
+        (WidgetTester tester) async {
+      final failingSyncService = WorldLensBackendService(
+        gateway: _FailingSyncGateway(),
+      );
+      addTearDown(failingSyncService.dispose);
+
+      final place = VerifiedVenueCatalog.cmrTechnicalCampus.toNearbyPlace(
+        userLatitude: 17.59713,
+        userLongitude: 78.48622,
+      );
+      final intelRepo = CompositeVenueIntelligenceRepository(
+        eventRepository: VerifiedCuratedEventRepository(),
+        offerRepository: const UnconnectedOfferRepository(),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: WorldLensTheme.dark,
+          home: VenueDetailsScreen(
+            place: place,
+            intelligenceRepository: intelRepo,
+            backendService: failingSyncService,
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+
+      expect(find.text("YUGMORA '26"), findsOneWidget);
+      expect(find.text('Refresh Live Events'), findsOneWidget);
+
+      await tester.tap(find.text('Refresh Live Events'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+
+      expect(find.textContaining('Could not sync'), findsOneWidget);
+      expect(find.text("YUGMORA '26"), findsOneWidget);
+    });
   });
+}
+
+class _FailingSyncGateway extends _FakeBackendGateway {
+  @override
+  Future<LiveEventSyncOutcome> syncVenueEvents(String venueKey) async {
+    return const LiveEventSyncOutcome(
+      succeeded: false,
+      message: 'Could not sync live events — showing local records.',
+    );
+  }
+}
+
+class _SlowSyncGateway extends _FakeBackendGateway {
+  @override
+  Future<LiveEventSyncOutcome> syncVenueEvents(String venueKey) async {
+    await Future<void>.delayed(const Duration(milliseconds: 120));
+    return const LiveEventSyncOutcome(succeeded: true, eventsAdded: 2);
+  }
 }

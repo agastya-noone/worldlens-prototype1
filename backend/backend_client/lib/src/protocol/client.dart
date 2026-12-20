@@ -11,8 +11,19 @@
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'dart:async' as _ida;
+import 'package:backend_client/src/protocol/campus_events_sync_summary.dart'
+    as _i3vn0h01;
 import 'package:backend_client/src/protocol/greetings/greeting.dart'
     as _irz5h4ow;
+import 'package:backend_client/src/protocol/review_aggregate.dart' as _i7og3tez;
+import 'package:backend_client/src/protocol/review_submission_result.dart'
+    as _ild4c1a2;
+import 'package:backend_client/src/protocol/venue_event_sync_result.dart'
+    as _iw2w1ohj;
+import 'package:backend_client/src/protocol/venue_intelligence.dart'
+    as _itxgt5mv;
+import 'package:backend_client/src/protocol/venue_resolution_result.dart'
+    as _ipbt69j1;
 import 'package:http/http.dart' as _i85jenna;
 import 'package:serverpod_auth_core_client/serverpod_auth_core_client.dart'
     as _iacc;
@@ -352,6 +363,118 @@ class EndpointJwtRefresh extends _iacc.EndpointRefreshJwtTokens {
       );
 }
 
+/// Public endpoint for explicitly triggering live official-campus webpage
+/// scrapes into PostgreSQL `VenueEvent`.
+///
+/// Kept strictly separate from `VenueEndpoint.getIntelligence()` so camera
+/// scans remain fast and read only from PostgreSQL.
+/// {@category Endpoint}
+class EndpointEventSync extends _isc.EndpointRef {
+  EndpointEventSync(_isc.EndpointCaller caller) : super(caller);
+
+  @override
+  String get name => 'eventSync';
+
+  /// Scrapes official events/notices for a single canonical [venueKey] and
+  /// upserts them idempotently without modifying `isVerified == true` records.
+  _ida.Future<_iw2w1ohj.VenueEventSyncResult> syncVenueEvents(
+    String venueKey,
+  ) => caller.callServerEndpoint<_iw2w1ohj.VenueEventSyncResult>(
+    'eventSync',
+    'syncVenueEvents',
+    {'venueKey': venueKey},
+  );
+
+  /// Scrapes all four canonical campus websites independently and returns an
+  /// honest per-venue summary.
+  _ida.Future<_i3vn0h01.CampusEventsSyncSummary> syncAllCampusEvents() =>
+      caller.callServerEndpoint<_i3vn0h01.CampusEventsSyncSummary>(
+        'eventSync',
+        'syncAllCampusEvents',
+        {},
+      );
+}
+
+/// Public endpoint for submitting and reading **community reviews**.
+///
+/// Reviews are explicitly labeled as community reviews (not institution-
+/// verified ratings). Idempotent writes are enforced via the unique
+/// `clientSubmissionId` index so retries never create duplicate records.
+/// {@category Endpoint}
+class EndpointReview extends _isc.EndpointRef {
+  EndpointReview(_isc.EndpointCaller caller) : super(caller);
+
+  @override
+  String get name => 'review';
+
+  /// Persists a validated community review idempotently using
+  /// [clientSubmissionId] and returns the persisted row + updated aggregate.
+  _ida.Future<_ild4c1a2.ReviewSubmissionResult> submitReview({
+    required String venueKey,
+    required String reviewerName,
+    required int rating,
+    required String reviewText,
+    required String clientSubmissionId,
+  }) => caller.callServerEndpoint<_ild4c1a2.ReviewSubmissionResult>(
+    'review',
+    'submitReview',
+    {
+      'venueKey': venueKey,
+      'reviewerName': reviewerName,
+      'rating': rating,
+      'reviewText': reviewText,
+      'clientSubmissionId': clientSubmissionId,
+    },
+  );
+
+  /// Returns bounded recent community reviews and exact rating aggregate.
+  /// `averageRating` is `null` when zero reviews exist.
+  _ida.Future<_i7og3tez.ReviewAggregate> getReviews(
+    String venueKey,
+    int limit,
+  ) => caller.callServerEndpoint<_i7og3tez.ReviewAggregate>(
+    'review',
+    'getReviews',
+    {
+      'venueKey': venueKey,
+      'limit': limit,
+    },
+  );
+}
+
+/// Public read-only endpoint serving verified WorldLens venue intelligence.
+///
+/// Returned ratings and reviews are explicitly labeled as **community reviews**
+/// and are never presented as institution-verified ratings.
+/// {@category Endpoint}
+class EndpointVenue extends _isc.EndpointRef {
+  EndpointVenue(_isc.EndpointCaller caller) : super(caller);
+
+  @override
+  String get name => 'venue';
+
+  /// Resolves an OCR-recognized building name or alias to a canonical venue
+  /// using normalized, case-insensitive matching with ambiguity rejection.
+  _ida.Future<_ipbt69j1.VenueResolutionResult> resolveVenue(String query) =>
+      caller.callServerEndpoint<_ipbt69j1.VenueResolutionResult>(
+        'venue',
+        'resolveVenue',
+        {'query': query},
+      );
+
+  /// Returns an aggregate intelligence snapshot for [venueKeyOrAlias]:
+  /// canonical venue, verified events, verified offers, community review count,
+  /// community average rating (`null` when zero reviews exist), and recent
+  /// community reviews.
+  _ida.Future<_itxgt5mv.VenueIntelligence> getIntelligence(
+    String venueKeyOrAlias,
+  ) => caller.callServerEndpoint<_itxgt5mv.VenueIntelligence>(
+    'venue',
+    'getIntelligence',
+    {'venueKeyOrAlias': venueKeyOrAlias},
+  );
+}
+
 /// This is an example endpoint that returns a greeting message through
 /// its [hello] method.
 /// {@category Endpoint}
@@ -412,6 +535,12 @@ class Client extends _isc.ServerpodClientShared {
 
   late final EndpointJwtRefresh jwtRefresh = EndpointJwtRefresh(this);
 
+  late final EndpointEventSync eventSync = EndpointEventSync(this);
+
+  late final EndpointReview review = EndpointReview(this);
+
+  late final EndpointVenue venue = EndpointVenue(this);
+
   late final EndpointGreeting greeting = EndpointGreeting(this);
 
   late final Modules modules = Modules(this);
@@ -420,6 +549,9 @@ class Client extends _isc.ServerpodClientShared {
   Map<String, _isc.EndpointRef> get endpointRefLookup => {
     'emailIdp': emailIdp,
     'jwtRefresh': jwtRefresh,
+    'eventSync': eventSync,
+    'review': review,
+    'venue': venue,
     'greeting': greeting,
   };
 

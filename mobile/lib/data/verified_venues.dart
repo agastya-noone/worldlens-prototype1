@@ -96,6 +96,7 @@ class VerifiedVenueCatalog {
   static const String cbitCanonicalId = 'verified:cbit-hyderabad';
   static const String jntuhCanonicalId = 'verified:jntuh-hyderabad';
   static const String vnrVjietCanonicalId = 'verified:vnrvjiet-hyderabad';
+  static const String iitBombayCanonicalId = 'verified:iit-bombay';
 
   static const VerifiedVenueRecord cmrTechnicalCampus = VerifiedVenueRecord(
     id: cmrtcCanonicalId,
@@ -194,11 +195,34 @@ class VerifiedVenueCatalog {
     sourceAttribution: 'Official Campus Record (vnrvjiet.ac.in)',
   );
 
+  static const VerifiedVenueRecord iitBombay = VerifiedVenueRecord(
+    id: iitBombayCanonicalId,
+    osmType: 'verified',
+    osmId: 0,
+    officialName: 'Indian Institute of Technology Bombay',
+    category: NearbyPlaceCategory.education,
+    rawCategoryLabel: 'Institute',
+    latitude: 19.1316,
+    longitude: 72.9176,
+    geofenceRadiusMeters: 500.0,
+    website: 'https://www.iitb.ac.in',
+    address: 'Powai, Mumbai, Maharashtra, India',
+    description:
+        'Public research university and institute of technology in Powai, Mumbai.',
+    aliases: [
+      'IITB',
+      'IIT Bombay',
+      'Indian Institute of Technology Bombay',
+    ],
+    sourceAttribution: 'Official Campus Record (iitb.ac.in)',
+  );
+
   static const List<VerifiedVenueRecord> defaultVerifiedVenues = [
     cmrTechnicalCampus,
     cbit,
     jntuh,
     vnrVjiet,
+    iitBombay,
   ];
 
   /// Maps a linked OSM ID (such as the auditorium) or exact alias name to its

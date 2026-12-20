@@ -18,6 +18,7 @@ class WorldLensSeed {
   static const String cmrtcKey = 'osm:way:738246507';
   static const String jntuhKey = 'verified:jntuh-hyderabad';
   static const String vnrVjietKey = 'verified:vnrvjiet-hyderabad';
+  static const String iitBombayKey = 'verified:iit-bombay';
 
   static Future<void> run(Session session) async {
     final now = DateTime.now().toUtc();
@@ -108,6 +109,25 @@ class WorldLensSeed {
         createdAt: now,
         updatedAt: now,
       ),
+      Venue(
+        venueKey: iitBombayKey,
+        canonicalName: 'Indian Institute of Technology Bombay',
+        aliases: [
+          'IITB',
+          'IIT Bombay',
+          'Indian Institute of Technology Bombay',
+        ],
+        category: 'education',
+        address: 'Powai, Mumbai, Maharashtra, India',
+        latitude: 19.1316,
+        longitude: 72.9176,
+        website: 'https://www.iitb.ac.in',
+        description:
+            'Public research university and institute of technology in Powai, Mumbai.',
+        isVerified: true,
+        createdAt: now,
+        updatedAt: now,
+      ),
     ];
 
     for (final seedVenue in canonicalVenues) {
@@ -149,11 +169,15 @@ class WorldLensSeed {
         '24-hour national-level hackathon held at CMR Technical Campus, Kandlakoya, Hyderabad.';
     const yugmoraUrl = 'https://www.yugmora.in/';
 
+    const yugmoraIdentityKey = '$cmrtcKey|url:https://www.yugmora.in/';
     if (existingEvent == null) {
       await VenueEvent.db.insertRow(
         session,
         VenueEvent(
           venueKey: cmrtcKey,
+          identityKey: yugmoraIdentityKey,
+          sourceType: 'verified',
+          hasVerifiedDate: true,
           title: yugmoraTitle,
           description: yugmoraDescription,
           startAt: yugmoraStart,
@@ -168,6 +192,9 @@ class WorldLensSeed {
       await VenueEvent.db.updateRow(
         session,
         existingEvent.copyWith(
+          identityKey: yugmoraIdentityKey,
+          sourceType: 'verified',
+          hasVerifiedDate: true,
           description: yugmoraDescription,
           startAt: yugmoraStart,
           endAt: yugmoraEnd,

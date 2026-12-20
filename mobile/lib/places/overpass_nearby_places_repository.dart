@@ -92,7 +92,7 @@ class OverpassNearbyPlacesRepository implements VenueRepository {
       );
     }
 
-    final safeRadius = radiusMeters.clamp(100, 5000);
+    final safeRadius = radiusMeters.clamp(100, 50000);
     final now = _clock();
 
     // Serve valid cache when within spatial + temporal thresholds.

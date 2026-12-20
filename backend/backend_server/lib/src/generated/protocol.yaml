@@ -13,5 +13,14 @@ emailIdp:
   - hasAccount:
 jwtRefresh:
   - refreshAccessToken:
+eventSync:
+  - syncVenueEvents:
+  - syncAllCampusEvents:
+review:
+  - submitReview:
+  - getReviews:
+venue:
+  - resolveVenue:
+  - getIntelligence:
 greeting:
   - hello:

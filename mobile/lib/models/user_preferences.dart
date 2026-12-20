@@ -56,7 +56,7 @@ class UserPreferences {
           ? rawName
           : defaultDisplayName,
       defaultRadiusMeters:
-          rawRadius is int ? rawRadius.clamp(250, 5000) : WorldLensConfig.defaultSearchRadiusMeters,
+          rawRadius is int ? rawRadius.clamp(250, 50000) : WorldLensConfig.defaultSearchRadiusMeters,
       directionalFovDegrees: rawFov is num
           ? rawFov.toDouble().clamp(30.0, 110.0)
           : WorldLensConfig.defaultHorizontalFovDegrees,
