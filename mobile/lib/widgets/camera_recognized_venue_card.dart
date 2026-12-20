@@ -388,6 +388,40 @@ class _CameraRecognizedVenueCardState extends State<CameraRecognizedVenueCard> {
                               }
                             : null,
                       ),
+                      if (visibleEvents.length > 1) ...[
+                        const SizedBox(height: 6),
+                        _SecondaryCameraEventRow(
+                          event: visibleEvents[1],
+                          now: now,
+                        ),
+                      ],
+                      const SizedBox(height: 6),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: GestureDetector(
+                          onTap: widget.onViewDetails,
+                          behavior: HitTestBehavior.opaque,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                'View All Events (${visibleEvents.length})',
+                                style: WorldLensTypography.mono(
+                                  size: 11,
+                                  weight: FontWeight.w600,
+                                  color: WorldLensColors.limePulse,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              const Icon(
+                                LucideIcons.chevronRight,
+                                size: 13,
+                                color: WorldLensColors.limePulse,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                       const SizedBox(height: 8),
                     ],
                     Text(
@@ -544,12 +578,50 @@ class _UpcomingCameraEventBox extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 3),
-          Text(
-            dateText,
-            style: WorldLensTypography.mono(
-              size: 10,
-              color: WorldLensColors.stone,
-            ),
+          Wrap(
+            spacing: 6,
+            runSpacing: 3,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                dateText,
+                style: WorldLensTypography.mono(
+                  size: 10,
+                  color: WorldLensColors.stone,
+                ),
+              ),
+              Text(
+                '· ${event.category}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: WorldLensTypography.mono(
+                  size: 10,
+                  color: WorldLensColors.muted,
+                ),
+              ),
+              if (event.isDemoPreview)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: WorldLensColors.elevated,
+                    borderRadius: BorderRadius.circular(99),
+                    border: Border.all(
+                      color: const Color(0xFFF5B942).withValues(alpha: 0.55),
+                    ),
+                  ),
+                  child: Text(
+                    'DEMO PREVIEW',
+                    style: WorldLensTypography.mono(
+                      size: 8.5,
+                      weight: FontWeight.w700,
+                      color: const Color(0xFFF5B942),
+                    ),
+                  ),
+                ),
+            ],
           ),
           const SizedBox(height: 4),
           Text(
@@ -585,6 +657,89 @@ class _UpcomingCameraEventBox extends StatelessWidget {
                     color: WorldLensColors.limePulse,
                   ),
                 ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _SecondaryCameraEventRow extends StatelessWidget {
+  const _SecondaryCameraEventRow({
+    required this.event,
+    required this.now,
+  });
+
+  final VenueEvent event;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) {
+    final dateText = VerifiedEventCard.formatDateRange(
+      event.startTime,
+      event.endTime,
+    );
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: WorldLensColors.obsidian.withValues(alpha: 0.65),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: WorldLensColors.borderDefault),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            LucideIcons.calendarDays,
+            size: 12,
+            color: WorldLensColors.stone,
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  event.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: WorldLensTypography.display(
+                    size: 12,
+                    weight: FontWeight.w600,
+                  ),
+                ),
+                Text(
+                  '$dateText · ${event.category}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: WorldLensTypography.mono(
+                    size: 9.5,
+                    color: WorldLensColors.muted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (event.isDemoPreview) ...[
+            const SizedBox(width: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+              decoration: BoxDecoration(
+                color: WorldLensColors.elevated,
+                borderRadius: BorderRadius.circular(99),
+                border: Border.all(
+                  color: const Color(0xFFF5B942).withValues(alpha: 0.45),
+                ),
+              ),
+              child: Text(
+                'DEMO PREVIEW',
+                style: WorldLensTypography.mono(
+                  size: 8,
+                  weight: FontWeight.w700,
+                  color: const Color(0xFFF5B942),
+                ),
               ),
             ),
           ],

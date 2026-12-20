@@ -56,6 +56,8 @@ class NearbyPlacesController extends ChangeNotifier {
 
   double? _lastQueryLat;
   double? _lastQueryLng;
+  int? _lastQueryRadius;
+  NearbyPlaceCategory? _lastQueryCategory;
   bool _hasActiveSubscriber = false;
   bool _isFetching = false;
   bool _disposed = false;
@@ -116,6 +118,8 @@ class NearbyPlacesController extends ChangeNotifier {
         snapshot.longitude,
       );
       if (moved < autoRefreshDistanceMeters &&
+          _lastQueryRadius == _radiusMeters &&
+          _lastQueryCategory == _selectedCategory &&
           _status == NearbyPlacesStatus.loaded) {
         return;
       }
@@ -160,11 +164,22 @@ class NearbyPlacesController extends ChangeNotifier {
     }
   }
 
-  /// Filters the already-loaded nearby places by category without hitting the API.
+  /// Updates the active category filter and queries the repository so
+  /// category-specific providers (e.g. Google Places Nearby Search) return
+  /// matching restaurants, cafes, shops, etc.
   void setCategory(NearbyPlaceCategory category) {
     if (_disposed || _selectedCategory == category) return;
     _selectedCategory = category;
     _safeNotify();
+
+    final snapshot = _locationController.position;
+    if (snapshot != null) {
+      _fetchForPosition(
+        snapshot,
+        forceRefresh: false,
+        showLoading: filteredPlaces.isEmpty,
+      );
+    }
   }
 
   void _onLocationChanged() {
@@ -204,12 +219,15 @@ class NearbyPlacesController extends ChangeNotifier {
   Future<void> _fetchForPosition(
     LocationSnapshot snapshot, {
     required bool forceRefresh,
+    bool showLoading = true,
   }) async {
     if (_disposed) return;
 
     final token = ++_fetchToken;
     _isFetching = true;
-    _status = NearbyPlacesStatus.loading;
+    if (showLoading) {
+      _status = NearbyPlacesStatus.loading;
+    }
     _errorMessage = null;
     _safeNotify();
 
@@ -218,6 +236,7 @@ class NearbyPlacesController extends ChangeNotifier {
         latitude: snapshot.latitude,
         longitude: snapshot.longitude,
         radiusMeters: _radiusMeters,
+        category: _selectedCategory.name,
         forceRefresh: forceRefresh,
       );
 
@@ -225,6 +244,8 @@ class NearbyPlacesController extends ChangeNotifier {
 
       _lastQueryLat = snapshot.latitude;
       _lastQueryLng = snapshot.longitude;
+      _lastQueryRadius = _radiusMeters;
+      _lastQueryCategory = _selectedCategory;
       _allPlaces = result.places;
       _attribution = result.attribution;
       _fromCache = result.fromCache;

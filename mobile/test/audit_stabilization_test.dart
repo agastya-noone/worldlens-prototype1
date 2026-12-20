@@ -352,8 +352,11 @@ void main() {
       locationStream.add(_makeFix(12.971, 77.591, accuracy: 3));
       await tester.pump();
 
-      expect(find.text('GPS ±3m'), findsOneWidget);
-      expect(find.text('90° E'), findsOneWidget);
+      // CameraScreen intentionally keeps GPS/compass strictly in the background
+      // with no hovering location HUD tag over the viewfinder.
+      expect(find.text('GPS ±3m'), findsNothing);
+      expect(find.text('90° E'), findsNothing);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets(

@@ -349,7 +349,7 @@ void main() {
 
   group('Phase 2A CameraScreen UI states', () {
     testWidgets(
-        '14 & 15. geofence fallback, scanning, CBIT override at CMRTC, failure, Rescan, and Clear',
+        '14 & 15. no GPS card on startup, scanning, CBIT override at CMRTC, failure, Rescan, and Clear',
         (WidgetTester tester) async {
       final session = CameraSessionController(
         availableCamerasProvider: () async => const [],
@@ -405,10 +405,10 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
 
-      // State A & 15: Geofence fallback shows CMR Technical Campus honestly.
+      // State A & 15: GPS alone leaves the camera clear.
       expect(find.text('Auto-Scan'), findsOneWidget);
-      expect(find.text('CMR Technical Campus'), findsOneWidget);
-      expect(find.textContaining('Geofence'), findsOneWidget);
+      expect(find.text('CMR Technical Campus'), findsNothing);
+      expect(find.textContaining('Geofence'), findsNothing);
       expect(find.text('Scan Building'), findsOneWidget);
 
       // State B: Scanning state disables duplicate tap and shows progress label.
@@ -444,8 +444,8 @@ void main() {
 
       expect(find.text('No matching venue found'), findsOneWidget);
       expect(find.text('RECOGNIZED VIA CAMERA'), findsNothing);
-      expect(find.text('CMR Technical Campus'), findsOneWidget);
-      expect(find.textContaining('Geofence'), findsOneWidget);
+      expect(find.text('CMR Technical Campus'), findsNothing);
+      expect(find.textContaining('Geofence'), findsNothing);
 
       // Re-scan CBIT and verify Clear removes visual match and returns cleanly
       // to geofence mode.
@@ -460,8 +460,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 260));
 
       expect(find.text('RECOGNIZED VIA CAMERA'), findsNothing);
-      expect(find.text('CMR Technical Campus'), findsOneWidget);
-      expect(find.textContaining('Geofence'), findsOneWidget);
+      expect(find.text('CMR Technical Campus'), findsNothing);
+      expect(find.textContaining('Geofence'), findsNothing);
     });
 
     testWidgets(

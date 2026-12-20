@@ -49,6 +49,7 @@ abstract class NearbyPlacesRepository {
     required double latitude,
     required double longitude,
     int radiusMeters = 1000,
+    String? category,
     bool forceRefresh = false,
   });
 

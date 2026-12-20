@@ -13,8 +13,11 @@
 import 'dart:async' as _ida;
 import 'package:backend_client/src/protocol/campus_events_sync_summary.dart'
     as _i3vn0h01;
+import 'package:backend_client/src/protocol/discovered_place.dart' as _i6dcurkn;
 import 'package:backend_client/src/protocol/greetings/greeting.dart'
     as _irz5h4ow;
+import 'package:backend_client/src/protocol/online_reviews_response.dart'
+    as _iyy9zmf8;
 import 'package:backend_client/src/protocol/review_aggregate.dart' as _i7og3tez;
 import 'package:backend_client/src/protocol/review_submission_result.dart'
     as _ild4c1a2;
@@ -464,6 +467,40 @@ class EndpointVenue extends _isc.EndpointRef {
       'ocrText': ocrText,
       'latitude': latitude,
       'longitude': longitude,
+    },
+  );
+
+  /// Fetches real online reviews from Google Places API (New) Place Details.
+  ///
+  /// Accepts either a Google Place ID (optionally prefixed with
+  /// `google_places:`) or a canonical WorldLens venue key. Rejects ambiguous
+  /// matches and never stores external review content in PostgreSQL.
+  _ida.Future<_iyy9zmf8.OnlineReviewsResponse> getOnlineReviews(
+    String placeId,
+  ) => caller.callServerEndpoint<_iyy9zmf8.OnlineReviewsResponse>(
+    'venue',
+    'getOnlineReviews',
+    {'placeId': placeId},
+  );
+
+  /// Dynamic nearby place discovery combining server-side Google Places API
+  /// (New) Nearby Search with verified PostgreSQL campus records within the
+  /// requested radius (up to 50,000 m).
+  ///
+  /// The Google Places API key stays strictly on the server.
+  _ida.Future<List<_i6dcurkn.DiscoveredPlace>> searchNearby(
+    double latitude,
+    double longitude,
+    int radiusMeters, {
+    String? category,
+  }) => caller.callServerEndpoint<List<_i6dcurkn.DiscoveredPlace>>(
+    'venue',
+    'searchNearby',
+    {
+      'latitude': latitude,
+      'longitude': longitude,
+      'radiusMeters': radiusMeters,
+      'category': category,
     },
   );
 

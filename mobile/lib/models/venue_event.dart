@@ -27,6 +27,8 @@ class VenueEvent {
     this.sourceUrl,
     this.registrationUrl,
     this.imageUrl,
+    this.timeLabel,
+    this.scheduleNotes = const [],
     this.isVerified = false,
     this.isSampleData = false,
   });
@@ -42,9 +44,15 @@ class VenueEvent {
   final String? sourceUrl;
   final String? registrationUrl;
   final String? imageUrl;
+  final String? timeLabel;
+  final List<String> scheduleNotes;
   final String dataSource;
   final bool isVerified;
   final bool isSampleData;
+
+  /// True for seeded demonstration records that must be visibly labeled
+  /// `DEMO PREVIEW` and never presented as officially verified.
+  bool get isDemoPreview => isSampleData && !isVerified;
 
   bool isHappeningAt(DateTime instant) =>
       !instant.isBefore(startTime) && !instant.isAfter(endTime);
@@ -71,6 +79,8 @@ class VenueEvent {
         'sourceUrl': sourceUrl,
         'registrationUrl': registrationUrl,
         'imageUrl': imageUrl,
+        'timeLabel': timeLabel,
+        'scheduleNotes': scheduleNotes,
         'dataSource': dataSource,
         'isVerified': isVerified,
         'isSampleData': isSampleData,
@@ -113,6 +123,11 @@ class VenueEvent {
       sourceUrl: json['sourceUrl'] as String?,
       registrationUrl: json['registrationUrl'] as String?,
       imageUrl: json['imageUrl'] as String?,
+      timeLabel: json['timeLabel'] as String?,
+      scheduleNotes: (json['scheduleNotes'] as List?)
+              ?.whereType<String>()
+              .toList(growable: false) ??
+          const [],
       dataSource: dataSource,
       isVerified: (json['isVerified'] as bool?) ?? false,
       isSampleData: (json['isSampleData'] as bool?) ?? false,

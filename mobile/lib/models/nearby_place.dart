@@ -35,7 +35,7 @@ class NearbyPlace {
   const NearbyPlace({
     required this.id,
     required this.osmType,
-    required this.osmId,
+    this.osmId,
     required this.name,
     required this.category,
     required this.rawCategoryLabel,
@@ -53,11 +53,16 @@ class NearbyPlace {
     this.sourceAttribution = 'OpenStreetMap',
     this.aliases = const [],
     this.isVerified = false,
+    this.rating,
+    this.userRatingCount,
+    this.googleMapsUri,
+    this.provider = 'osm',
+    this.providerPlaceId,
   });
 
   final String id;
   final String osmType;
-  final int osmId;
+  final int? osmId;
   final String name;
   final NearbyPlaceCategory category;
   final String rawCategoryLabel;
@@ -75,6 +80,11 @@ class NearbyPlace {
   final String sourceAttribution;
   final List<String> aliases;
   final bool isVerified;
+  final double? rating;
+  final int? userRatingCount;
+  final String? googleMapsUri;
+  final String provider;
+  final String? providerPlaceId;
 
   bool get hasVerifiedDetails =>
       description != null ||
@@ -94,6 +104,9 @@ class NearbyPlace {
     String? sourceAttribution,
     List<String>? aliases,
     bool? isVerified,
+    double? rating,
+    int? userRatingCount,
+    String? googleMapsUri,
   }) {
     return NearbyPlace(
       id: id,
@@ -116,6 +129,11 @@ class NearbyPlace {
       sourceAttribution: sourceAttribution ?? this.sourceAttribution,
       aliases: aliases ?? this.aliases,
       isVerified: isVerified ?? this.isVerified,
+      rating: rating ?? this.rating,
+      userRatingCount: userRatingCount ?? this.userRatingCount,
+      googleMapsUri: googleMapsUri ?? this.googleMapsUri,
+      provider: provider,
+      providerPlaceId: providerPlaceId,
     );
   }
 
@@ -141,6 +159,11 @@ class NearbyPlace {
       'sourceAttribution': sourceAttribution,
       'aliases': aliases,
       'isVerified': isVerified,
+      'rating': rating,
+      'userRatingCount': userRatingCount,
+      'googleMapsUri': googleMapsUri,
+      'provider': provider,
+      'providerPlaceId': providerPlaceId,
     };
   }
 
@@ -154,7 +177,6 @@ class NearbyPlace {
 
     if (id is! String ||
         osmType is! String ||
-        osmId is! int ||
         name is! String ||
         lat is! num ||
         lon is! num) {
@@ -164,7 +186,7 @@ class NearbyPlace {
     return NearbyPlace(
       id: id,
       osmType: osmType,
-      osmId: osmId,
+      osmId: osmId is int ? osmId : null,
       name: name,
       category: NearbyPlaceCategory.fromName(json['category'] as String?),
       rawCategoryLabel: (json['rawCategoryLabel'] as String?) ?? 'Venue',
@@ -185,6 +207,14 @@ class NearbyPlace {
           ? (json['aliases'] as List).whereType<String>().toList()
           : const [],
       isVerified: (json['isVerified'] as bool?) ?? false,
+      rating: (json['rating'] as num?)?.toDouble(),
+      userRatingCount: (json['userRatingCount'] as num?)?.toInt(),
+      googleMapsUri: json['googleMapsUri'] as String?,
+      provider: (json['provider'] as String?) ??
+          (osmType == 'node' || osmType == 'way' || osmType == 'relation'
+              ? 'osm'
+              : osmType),
+      providerPlaceId: json['providerPlaceId'] as String?,
     );
   }
 }

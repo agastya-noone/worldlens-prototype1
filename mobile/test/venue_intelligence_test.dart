@@ -63,6 +63,7 @@ class _MockPlacesRepository implements NearbyPlacesRepository {
     required double latitude,
     required double longitude,
     int radiusMeters = 1000,
+    String? category,
     bool forceRefresh = false,
   }) async {
     if (error != null) throw error!;

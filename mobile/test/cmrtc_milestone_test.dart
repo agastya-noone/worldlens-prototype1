@@ -261,8 +261,31 @@ void main() {
           .fetchEventsForVenue(VerifiedVenueCatalog.cmrtcAuditoriumId);
 
       expect(campusResult.providerConnected, isTrue);
-      expect(campusResult.events.single.title, "YUGMORA '26");
-      expect(auditoriumResult.events.single.title, "YUGMORA '26");
+      final campusYugmora = campusResult.events.singleWhere(
+        (e) => e.id == VerifiedEventsData.yugmora26.id,
+      );
+      final auditoriumYugmora = auditoriumResult.events.singleWhere(
+        (e) => e.id == VerifiedEventsData.yugmora26.id,
+      );
+      expect(campusYugmora.title, "YUGMORA '26");
+      expect(campusYugmora.isVerified, isTrue);
+      expect(campusYugmora.sourceUrl, 'https://www.yugmora.in/');
+      expect(auditoriumYugmora.title, "YUGMORA '26");
+      expect(auditoriumYugmora.isVerified, isTrue);
+      expect(
+        campusResult.events
+            .where((e) => e.isDemoPreview)
+            .map((e) => e.title)
+            .toSet(),
+        {'TECHNOVA 2027', 'CAMPUS CARNIVAL 2027'},
+      );
+      expect(
+        auditoriumResult.events
+            .where((e) => e.isDemoPreview)
+            .map((e) => e.title)
+            .toSet(),
+        {'TECHNOVA 2027', 'CAMPUS CARNIVAL 2027'},
+      );
     });
 
     test('preserves official source URL and verification status across JSON',

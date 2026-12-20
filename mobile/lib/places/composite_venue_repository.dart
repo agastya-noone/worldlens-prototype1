@@ -7,17 +7,21 @@ import 'geo_math.dart';
 import 'geoapify_nearby_places_repository.dart';
 import 'nearby_places_repository.dart';
 
-/// Multi-provider [VenueRepository] composing:
+/// Multi-provider [VenueRepository] composing and merging:
 /// 1. Verified venue registry ([VerifiedVenueCatalog]) — highest priority.
-/// 2. Optional [GeoapifyNearbyPlacesRepository] (used only when an API key is
-///    configured via `--dart-define=GEOAPIFY_API_KEY=...`).
-/// 3. Keyless OpenStreetMap Overpass fallback ([fallbackRepository]).
+/// 2. Optional dynamic [primaryRepository] (e.g. Google Places Nearby Search
+///    served securely through Serverpod, API key never stored in Flutter).
+/// 3. Optional [geoapifyRepository].
+/// 4. Keyless OpenStreetMap Overpass fallback ([fallbackRepository]).
 ///
-/// Guarantees strict numeric radius enforcement, cross-provider deduplication,
-/// combined source attribution, and graceful fallback without ever fabricating
-/// venue records.
+/// Guarantees:
+/// - Failure in one provider never erases successful results from another.
+/// - Cross-provider deduplication preferring verified & richer metadata.
+/// - Strict numeric radius enforcement (`distanceMeters <= radiusMeters`).
+/// - Combined provider attribution without fabricating venues.
 class CompositeVenueRepository implements VenueRepository {
   CompositeVenueRepository({
+    this.primaryRepository,
     this.geoapifyRepository,
     required this.fallbackRepository,
     this.venueCatalog = const VerifiedVenueCatalog(),
@@ -25,6 +29,7 @@ class CompositeVenueRepository implements VenueRepository {
     this.maxResults = 120,
   });
 
+  final NearbyPlacesRepository? primaryRepository;
   final GeoapifyNearbyPlacesRepository? geoapifyRepository;
   final NearbyPlacesRepository fallbackRepository;
   final VerifiedVenueCatalog venueCatalog;
@@ -36,65 +41,114 @@ class CompositeVenueRepository implements VenueRepository {
     required double latitude,
     required double longitude,
     int radiusMeters = 1000,
+    String? category,
     bool forceRefresh = false,
   }) async {
-    NearbyPlacesResult? externalResult;
-    var usedGeoapify = false;
+    final collectedPlaces = <NearbyPlace>[];
+    final attributions = <String>{};
+    var anyProviderSucceeded = false;
+    var anyFromCache = false;
+    NearbyPlacesException? lastError;
 
-    final geoapify = geoapifyRepository;
-    if (geoapify != null && geoapify.isConfigured) {
+    // 1. Dynamic primary provider (e.g. Serverpod Google Places Nearby Search).
+    final primary = primaryRepository;
+    if (primary != null) {
       try {
-        externalResult = await geoapify.fetchNearby(
+        final primaryResult = await primary.fetchNearby(
           latitude: latitude,
           longitude: longitude,
           radiusMeters: radiusMeters,
+          category: category,
           forceRefresh: forceRefresh,
         );
-        usedGeoapify = true;
+        anyProviderSucceeded = true;
+        anyFromCache = anyFromCache || primaryResult.fromCache;
+        collectedPlaces.addAll(primaryResult.places);
+        if (primaryResult.attribution.isNotEmpty) {
+          attributions.add(primaryResult.attribution);
+        }
       } on NearbyPlacesException catch (e) {
-        _debugLog(
-          'Geoapify failed (${e.type}); falling back to Overpass provider.',
+        lastError = e;
+        _debugLog('Primary nearby provider failed (${e.type}); continuing.');
+      } catch (_) {
+        _debugLog('Primary nearby provider unexpected error; continuing.');
+      }
+    }
+
+    // 2. Optional Geoapify provider when configured.
+    final geoapify = geoapifyRepository;
+    if (geoapify != null && geoapify.isConfigured) {
+      try {
+        final geoResult = await geoapify.fetchNearby(
+          latitude: latitude,
+          longitude: longitude,
+          radiusMeters: radiusMeters,
+          category: category,
+          forceRefresh: forceRefresh,
         );
+        anyProviderSucceeded = true;
+        anyFromCache = anyFromCache || geoResult.fromCache;
+        collectedPlaces.addAll(geoResult.places);
+        attributions.add(GeoapifyNearbyPlacesRepository.attributionText);
+      } on NearbyPlacesException catch (e) {
+        lastError = e;
+        _debugLog('Geoapify failed (${e.type}); falling back to Overpass.');
       } catch (_) {
         _debugLog('Geoapify unexpected error; falling back to Overpass.');
       }
     }
 
-    if (externalResult == null) {
-      try {
-        externalResult = await fallbackRepository.fetchNearby(
-          latitude: latitude,
-          longitude: longitude,
-          radiusMeters: radiusMeters,
-          forceRefresh: forceRefresh,
-        );
-      } on NearbyPlacesException {
-        // Only throw when no verified venues exist in range; otherwise surface
-        // genuine verified campus records honestly with attribution.
-        final verifiedOnly = venueCatalog.mergeIntoPlaces(
-          const [],
-          userLatitude: latitude,
-          userLongitude: longitude,
-          maxRadiusMeters: radiusMeters,
-        );
-        if (verifiedOnly.isEmpty) {
-          rethrow;
-        }
-        return NearbyPlacesResult(
-          places: verifiedOnly,
-          fetchedAt: DateTime.now(),
-          radiusMeters: radiusMeters,
-          fromCache: false,
-          attribution: _buildAttribution(
-            externalAttribution: null,
-            hasVerified: true,
-          ),
-        );
+    // 3. Keyless OpenStreetMap Overpass provider (merges with primary or acts
+    //    as full fallback if primary failed/returned empty).
+    try {
+      final fallbackResult = await fallbackRepository.fetchNearby(
+        latitude: latitude,
+        longitude: longitude,
+        radiusMeters: radiusMeters,
+        category: category,
+        forceRefresh: forceRefresh,
+      );
+      anyProviderSucceeded = true;
+      anyFromCache = anyFromCache || fallbackResult.fromCache;
+      collectedPlaces.addAll(fallbackResult.places);
+      if (fallbackResult.attribution.isNotEmpty) {
+        attributions.add(fallbackResult.attribution);
       }
+    } on NearbyPlacesException catch (e) {
+      lastError = e;
+      _debugLog('Fallback Overpass failed (${e.type}).');
+    } catch (_) {
+      _debugLog('Fallback Overpass unexpected error.');
+    }
+
+    if (!anyProviderSucceeded) {
+      // Only throw when no verified venues exist in range; otherwise surface
+      // genuine verified campus records honestly with attribution.
+      final verifiedOnly = venueCatalog.mergeIntoPlaces(
+        const [],
+        userLatitude: latitude,
+        userLongitude: longitude,
+        maxRadiusMeters: radiusMeters,
+      );
+      if (verifiedOnly.isEmpty) {
+        throw lastError ??
+            const NearbyPlacesException(
+              type: NearbyPlacesFailureType.networkUnavailable,
+              message: 'Unable to load nearby places right now.',
+            );
+      }
+      return NearbyPlacesResult(
+        places: verifiedOnly,
+        fetchedAt: DateTime.now(),
+        radiusMeters: radiusMeters,
+        fromCache: false,
+        attribution:
+            'Verified WorldLens campus records · Live providers unavailable',
+      );
     }
 
     final deduplicated = deduplicatePlaces(
-      externalResult.places,
+      collectedPlaces,
       distanceThresholdMeters: dedupeDistanceMeters,
     );
 
@@ -108,18 +162,19 @@ class CompositeVenueRepository implements VenueRepository {
         merged.length > maxResults ? merged.take(maxResults).toList() : merged;
 
     final hasVerified = capped.any((p) => p.isVerified);
-    final attribution = _buildAttribution(
-      externalAttribution: usedGeoapify
-          ? GeoapifyNearbyPlacesRepository.attributionText
-          : externalResult.attribution,
-      hasVerified: hasVerified,
-    );
+    final baseAttribution = attributions.isEmpty
+        ? 'Data © OpenStreetMap contributors'
+        : attributions.join(' · ');
+    final attribution =
+        hasVerified && !baseAttribution.contains('Verified')
+            ? '$baseAttribution · Verified venue records'
+            : baseAttribution;
 
     return NearbyPlacesResult(
       places: capped,
-      fetchedAt: externalResult.fetchedAt,
+      fetchedAt: DateTime.now(),
       radiusMeters: radiusMeters,
-      fromCache: externalResult.fromCache,
+      fromCache: anyFromCache && collectedPlaces.isNotEmpty,
       attribution: attribution,
     );
   }
@@ -151,7 +206,8 @@ class CompositeVenueRepository implements VenueRepository {
 
       if (matchIndex < 0) {
         result.add(candidate);
-      } else if (_richnessScore(candidate) > _richnessScore(result[matchIndex])) {
+      } else if (_richnessScore(candidate) >
+          _richnessScore(result[matchIndex])) {
         result[matchIndex] = candidate;
       }
     }
@@ -161,6 +217,7 @@ class CompositeVenueRepository implements VenueRepository {
   static int _richnessScore(NearbyPlace place) {
     var score = 0;
     if (place.isVerified) score += 10;
+    if (place.rating != null) score += 2;
     if (place.description != null) score++;
     if (place.address != null) score++;
     if (place.openingHours != null) score++;
@@ -171,21 +228,6 @@ class CompositeVenueRepository implements VenueRepository {
     return score;
   }
 
-  static String _buildAttribution({
-    required String? externalAttribution,
-    required bool hasVerified,
-  }) {
-    if (externalAttribution == null || externalAttribution.isEmpty) {
-      return hasVerified
-          ? 'Verified WorldLens campus records · Live provider unavailable'
-          : 'Data © OpenStreetMap contributors';
-    }
-    if (hasVerified && !externalAttribution.contains('Verified')) {
-      return '$externalAttribution · Verified venue records';
-    }
-    return externalAttribution;
-  }
-
   void _debugLog(String message) {
     if (kDebugMode) {
       debugPrint('[WorldLens/Places] $message');
@@ -194,6 +236,7 @@ class CompositeVenueRepository implements VenueRepository {
 
   @override
   void clearCache() {
+    primaryRepository?.clearCache();
     geoapifyRepository?.clearCache();
     fallbackRepository.clearCache();
   }

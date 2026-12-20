@@ -510,6 +510,62 @@ class Endpoints extends _is.EndpointDispatch {
                     longitude: params['longitude'],
                   ),
         ),
+        'getOnlineReviews': _is.MethodConnector(
+          name: 'getOnlineReviews',
+          params: {
+            'placeId': _is.ParameterDescription(
+              name: 'placeId',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['venue'] as _im3sz6ep.VenueEndpoint)
+                  .getOnlineReviews(
+                    session,
+                    params['placeId'],
+                  ),
+        ),
+        'searchNearby': _is.MethodConnector(
+          name: 'searchNearby',
+          params: {
+            'latitude': _is.ParameterDescription(
+              name: 'latitude',
+              type: _is.getType<double>(),
+              nullable: false,
+            ),
+            'longitude': _is.ParameterDescription(
+              name: 'longitude',
+              type: _is.getType<double>(),
+              nullable: false,
+            ),
+            'radiusMeters': _is.ParameterDescription(
+              name: 'radiusMeters',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+            'category': _is.ParameterDescription(
+              name: 'category',
+              type: _is.getType<String?>(),
+              nullable: true,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['venue'] as _im3sz6ep.VenueEndpoint).searchNearby(
+                    session,
+                    params['latitude'],
+                    params['longitude'],
+                    params['radiusMeters'],
+                    category: params['category'],
+                  ),
+        ),
         'resolveVenue': _is.MethodConnector(
           name: 'resolveVenue',
           params: {

@@ -78,6 +78,7 @@ class _FakeNearbyRepo implements NearbyPlacesRepository {
     required double latitude,
     required double longitude,
     int radiusMeters = 1000,
+    String? category,
     bool forceRefresh = false,
   }) async {
     fetchCount++;
@@ -516,37 +517,40 @@ void main() {
         expect(find.text('1 km'), findsOneWidget);
         expect(find.textContaining('Searching OpenStreetMap'), findsOneWidget);
 
+        const samplePlaces = [
+          NearbyPlace(
+            id: 'osm:node:1',
+            osmType: 'node',
+            osmId: 1,
+            name: 'Matteo Coffea',
+            category: NearbyPlaceCategory.cafe,
+            rawCategoryLabel: 'Cafe',
+            latitude: 12.972,
+            longitude: 77.595,
+            distanceMeters: 85,
+            bearingDegrees: 45,
+            address: 'Church Street',
+          ),
+          NearbyPlace(
+            id: 'osm:way:2',
+            osmType: 'way',
+            osmId: 2,
+            name: 'Freedom Park',
+            category: NearbyPlaceCategory.park,
+            rawCategoryLabel: 'Park',
+            latitude: 12.975,
+            longitude: 77.594,
+            distanceMeters: 380,
+            bearingDegrees: 0,
+          ),
+        ];
+        repo.places = samplePlaces;
+
         completer.complete(
           NearbyPlacesResult(
             fetchedAt: DateTime(2026, 12, 19, 22, 15),
             radiusMeters: 1000,
-            places: const [
-              NearbyPlace(
-                id: 'osm:node:1',
-                osmType: 'node',
-                osmId: 1,
-                name: 'Matteo Coffea',
-                category: NearbyPlaceCategory.cafe,
-                rawCategoryLabel: 'Cafe',
-                latitude: 12.972,
-                longitude: 77.595,
-                distanceMeters: 85,
-                bearingDegrees: 45,
-                address: 'Church Street',
-              ),
-              NearbyPlace(
-                id: 'osm:way:2',
-                osmType: 'way',
-                osmId: 2,
-                name: 'Freedom Park',
-                category: NearbyPlaceCategory.park,
-                rawCategoryLabel: 'Park',
-                latitude: 12.975,
-                longitude: 77.594,
-                distanceMeters: 380,
-                bearingDegrees: 0,
-              ),
-            ],
+            places: samplePlaces,
           ),
         );
         await tester.pumpAndSettle();

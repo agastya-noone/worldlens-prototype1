@@ -174,7 +174,7 @@ class _CommunityReviewsSectionState extends State<CommunityReviewsSection> {
           children: [
             Expanded(
               child: Text(
-                'Community reviews',
+                'WorldLens Community Reviews',
                 style: WorldLensTypography.display(
                   size: 18,
                   weight: FontWeight.w600,

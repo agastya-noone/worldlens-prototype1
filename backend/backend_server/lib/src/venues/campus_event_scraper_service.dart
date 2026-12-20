@@ -291,8 +291,9 @@ class CampusEventScraperService {
   /// allowlisted redirects, bounded body size, Content-Type validation, and a
   /// single total timeout covering headers AND body reading.
   Future<CampusParseOutcome> fetchAndParseOutcome(
-    CampusScrapeTarget target,
-  ) async {
+    CampusScrapeTarget target, {
+    void Function(String)? diagnostic,
+  }) async {
     final stopwatch = Stopwatch()..start();
     var currentUri = Uri.parse(target.pageUrl);
     var redirectsFollowed = 0;
@@ -321,6 +322,8 @@ class CampusEventScraperService {
           });
 
         final streamed = await _client.send(request).timeout(remaining);
+
+        diagnostic?.call('GET $currentUri HTTP ${streamed.statusCode}');
 
         // Handle bounded HTTPS-only allowlisted redirects manually.
         if (streamed.statusCode >= 300 && streamed.statusCode < 400) {
@@ -401,6 +404,7 @@ class CampusEventScraperService {
           target: target,
           referenceNow: _clock().toUtc(),
           maxItems: maxEventsPerCampus,
+          diagnostic: diagnostic,
         );
       }
     } on TimeoutException {
@@ -442,6 +446,7 @@ class CampusEventScraperService {
     required CampusScrapeTarget target,
     required DateTime referenceNow,
     int maxItems = 8,
+    void Function(String)? diagnostic,
   }) {
     final document = html_parser.parse(rawHtml);
 
@@ -459,6 +464,7 @@ class CampusEventScraperService {
       target: target,
       referenceNow: referenceNow,
       maxItems: maxItems,
+      diagnostic: diagnostic,
     );
 
     return CampusParseOutcome(
@@ -493,6 +499,7 @@ class CampusEventScraperService {
     required CampusScrapeTarget target,
     required DateTime referenceNow,
     int maxItems = 8,
+    void Function(String)? diagnostic,
   }) {
     final document = html_parser.parse(rawHtml);
 
@@ -514,7 +521,7 @@ class CampusEventScraperService {
       }
     }
 
-    if (anchors.isEmpty) {
+    {
       for (final el in document.querySelectorAll('a[href]')) {
         if (seenElements.add(el)) {
           anchors.add(el);
@@ -531,16 +538,18 @@ class CampusEventScraperService {
     final seenTitles = <String>{};
     final seenUrls = <String>{};
 
+    final rejected = <String, int>{};
+    void reject(String reason) => rejected.update(reason, (count) => count + 1, ifAbsent: () => 1);
     for (final anchor in anchors) {
       final rawHref = anchor.attributes['href']?.trim() ?? '';
       final resolvedUrl = _resolveValidatedHttpsUrl(baseUri, rawHref, target);
-      if (resolvedUrl == null) continue;
+      if (resolvedUrl == null) { reject('invalid or off-site URL'); continue; }
 
       final rawTitle = _cleanWhitespace(anchor.text);
-      if (!_isValidTitle(rawTitle)) continue;
+      if (!_isValidTitle(rawTitle)) { reject('invalid title'); continue; }
 
       final normalizedTitle = _normalizeKey(rawTitle);
-      if (normalizedTitle.length < 8) continue;
+      if (normalizedTitle.length < 8) { reject('short title'); continue; }
 
       // Only include parent text when the parent wraps this single link
       // (e.g. an individual <li> row), so undated links never inherit a date
@@ -553,10 +562,10 @@ class CampusEventScraperService {
           ? _cleanWhitespace(parent?.text ?? rawTitle)
           : rawTitle;
       final score = _scoreCandidate(rawTitle, resolvedUrl, contextText);
-      if (score <= 0) continue;
+      if (score <= 0) { reject('unrelated link'); continue; }
 
-      if (!seenTitles.add(normalizedTitle)) continue;
-      if (!seenUrls.add(resolvedUrl.toLowerCase())) continue;
+      if (!seenTitles.add(normalizedTitle)) { reject('duplicate title'); continue; }
+      if (!seenUrls.add(resolvedUrl.toLowerCase())) { reject('duplicate URL'); continue; }
 
       final parsedDate =
           _tryExtractDate(rawTitle) ?? _tryExtractDate(contextText);
@@ -587,6 +596,7 @@ class CampusEventScraperService {
       );
     }
 
+    diagnostic?.call('$baseUri parsed ${anchors.length} links, kept ${candidates.length} candidates before limit $maxItems, rejected $rejected');
     candidates.sort((a, b) {
       final scoreCompare = b.relevanceScore.compareTo(a.relevanceScore);
       if (scoreCompare != 0) return scoreCompare;
@@ -684,7 +694,11 @@ class CampusEventScraperService {
     CampusScrapeTarget target,
     DateTime now,
   ) async {
-    final outcome = await fetchAndParseOutcome(target);
+    final outcome = await fetchAndParseOutcome(target, diagnostic: (message) {
+      session.log('Campus events $message');
+    });
+    session.log('Campus events ${target.pageUrl} result ${outcome.status}, '
+        '${outcome.candidates.length} candidates ${outcome.errorMessage ?? ''}');
     if (outcome.status != 'ok' && outcome.status != 'empty') {
       return VenueEventSyncResult(
         venueKey: target.venueKey,
@@ -732,8 +746,11 @@ class CampusEventScraperService {
       }
 
       if (match != null) {
-        // NEVER overwrite or delete organizer-verified events like YUGMORA '26.
-        if (match.isVerified || match.sourceType == 'verified') {
+        // NEVER overwrite or delete organizer-verified events like YUGMORA '26
+        // or curated DEMO PREVIEW records.
+        if (match.isVerified ||
+            match.sourceType == 'verified' ||
+            match.sourceType == 'demo_preview') {
           skippedVerified++;
           continue;
         }

@@ -15,8 +15,12 @@ import 'dart:async' as _ida;
 import 'dart:io' as _idi;
 import 'package:backend_server/src/generated/campus_events_sync_summary.dart'
     as _i86mxwlb;
+import 'package:backend_server/src/generated/discovered_place.dart'
+    as _i6gx09ex;
 import 'package:backend_server/src/generated/greetings/greeting.dart'
     as _i3t7vpvc;
+import 'package:backend_server/src/generated/online_reviews_response.dart'
+    as _ibkwg7ge;
 import 'package:backend_server/src/generated/review_aggregate.dart'
     as _ioj085pn;
 import 'package:backend_server/src/generated/review_submission_result.dart'
@@ -862,6 +866,76 @@ class _VenueEndpoint {
                   _localCallContext.arguments,
                 )
                 as _ida.Future<_i246ww1g.VenueResolutionResult>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_ibkwg7ge.OnlineReviewsResponse> getOnlineReviews(
+    _ist.TestSessionBuilder sessionBuilder,
+    String placeId,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'venue',
+            method: 'getOnlineReviews',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'venue',
+          methodName: 'getOnlineReviews',
+          parameters: _ist.testObjectToJson({'placeId': placeId}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_ibkwg7ge.OnlineReviewsResponse>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<List<_i6gx09ex.DiscoveredPlace>> searchNearby(
+    _ist.TestSessionBuilder sessionBuilder,
+    double latitude,
+    double longitude,
+    int radiusMeters, {
+    String? category,
+  }) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'venue',
+            method: 'searchNearby',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'venue',
+          methodName: 'searchNearby',
+          parameters: _ist.testObjectToJson({
+            'latitude': latitude,
+            'longitude': longitude,
+            'radiusMeters': radiusMeters,
+            'category': category,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<List<_i6gx09ex.DiscoveredPlace>>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();

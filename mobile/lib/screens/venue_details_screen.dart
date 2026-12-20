@@ -2,9 +2,11 @@ import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../backend/serverpod_gateway.dart';
 import '../backend/worldlens_backend_service.dart';
 import '../data/app_state.dart';
 import '../models/nearby_place.dart';
+import '../models/online_reviews.dart';
 import '../models/venue_event.dart';
 import '../models/venue_offer.dart';
 import '../places/geo_math.dart';
@@ -13,8 +15,8 @@ import '../places/venue_intelligence_repository.dart';
 import '../theme/worldlens_colors.dart';
 import '../theme/worldlens_theme.dart';
 import '../widgets/community_reviews_section.dart';
-import '../widgets/external_reviews_section.dart';
 import '../widgets/nearby_place_icon.dart';
+import '../widgets/online_google_reviews_section.dart';
 import '../widgets/verified_event_card.dart';
 
 /// Dedicated full-screen venue details experience displaying verified provider
@@ -28,6 +30,7 @@ class VenueDetailsScreen extends StatefulWidget {
     this.intelligenceRepository,
     this.actionLauncher,
     this.backendService,
+    this.onlineReviewsLoader,
   });
 
   final NearbyPlace place;
@@ -35,6 +38,7 @@ class VenueDetailsScreen extends StatefulWidget {
   final VenueIntelligenceRepository? intelligenceRepository;
   final VenueActionLauncher? actionLauncher;
   final WorldLensBackendService? backendService;
+  final OnlineReviewsLoader? onlineReviewsLoader;
 
   @override
   State<VenueDetailsScreen> createState() => _VenueDetailsScreenState();
@@ -552,8 +556,23 @@ class _VenueDetailsScreenState extends State<VenueDetailsScreen> {
                     ),
                     const SizedBox(height: 24),
 
-                    // Community Reviews Section (explicitly separate from verified ratings)
-                    ExternalReviewsSection(snapshot: _intelligence),
+                    // Online Reviews — Google (on-demand Place Details, separate from WorldLens DB)
+                    OnlineGoogleReviewsSection(
+                      placeIdOrVenueKey: place.provider == 'google_places'
+                          ? (place.providerPlaceId ?? place.id)
+                          : place.id,
+                      loader: widget.onlineReviewsLoader ??
+                          (state?.backendService.gateway is ServerpodGateway
+                              ? (state!.backendService.gateway
+                                      as ServerpodGateway)
+                                  .getOnlineReviews
+                              : null),
+                      actionLauncher: launcher,
+                      fallbackGoogleMapsUri: place.googleMapsUri,
+                    ),
+                    const SizedBox(height: 24),
+
+                    // WorldLens Community Reviews (PostgreSQL-backed, kept separate)
                     CommunityReviewsSection(
                       venueKey: place.id,
                       backendService: _resolveBackendService(state),

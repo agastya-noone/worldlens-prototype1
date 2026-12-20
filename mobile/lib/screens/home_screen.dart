@@ -589,7 +589,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Padding(
                     padding: EdgeInsets.fromLTRB(20, 20, 20, bottomPadding),
                     child: Text(
-                      '${placesCtrl.attribution} · Live nearby venues via Overpass API.',
+                      placesCtrl.attribution,
                       style: WorldLensTypography.body(
                         size: 11,
                         color: WorldLensColors.muted,
@@ -748,8 +748,14 @@ class _CameraDiscoveryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final shownCount = placesCtrl.filteredPlaces.length;
+    final hasOnlyVerified = shownCount > 0 &&
+        placesCtrl.filteredPlaces.every((p) => p.isVerified);
+    final radiusText = GeoMath.formatRadius(placesCtrl.radiusMeters);
     final countText = placesCtrl.status == NearbyPlacesStatus.loaded
-        ? '${placesCtrl.allPlaces.length} venues mapped within ${GeoMath.formatRadius(placesCtrl.radiusMeters)}'
+        ? (hasOnlyVerified
+            ? 'Showing $shownCount verified venue${shownCount == 1 ? '' : 's'} within $radiusText'
+            : 'Showing $shownCount result${shownCount == 1 ? '' : 's'} within $radiusText')
         : 'Live camera + compass bearing discovery';
 
     return Container(

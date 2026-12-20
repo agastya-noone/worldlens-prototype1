@@ -12,7 +12,8 @@ void main() {
       await WorldLensSeed.run(session);
     });
 
-    test('seed is idempotent and yields exactly 4 canonical venues + 1 event',
+    test(
+        'seed is idempotent and yields 5 canonical venues, 1 verified + 10 demo preview events',
         () async {
       final session = sessionBuilder.build();
       await WorldLensSeed.run(session);
@@ -30,9 +31,18 @@ void main() {
           WorldLensSeed.iitBombayKey,
         },
       );
-      expect(events.length, 1);
-      expect(events.single.title, "YUGMORA '26");
-      expect(events.single.venueKey, WorldLensSeed.cmrtcKey);
+      final verified = events.where((e) => e.isVerified).toList();
+      final demo = events
+          .where((e) => e.sourceType == WorldLensSeed.demoPreviewSourceType)
+          .toList();
+      expect(events.length, 11);
+      expect(verified.length, 1);
+      expect(verified.single.title, "YUGMORA '26");
+      expect(verified.single.venueKey, WorldLensSeed.cmrtcKey);
+      expect(demo.length, 10);
+      expect(demo.every((e) => !e.isVerified), isTrue);
+      expect(demo.every((e) => e.sourceUrl == null), isTrue);
+      expect(demo.every((e) => e.registrationUrl == null), isTrue);
     });
 
     test('resolves all four venues by canonical key and case-insensitive alias',
@@ -83,14 +93,24 @@ void main() {
       expect(ambiguous.venue, isNull);
     });
 
-    test('getIntelligence returns YUGMORA \'26 for CMRTC and empty for CBIT',
+    test(
+        'getIntelligence returns YUGMORA \'26 + 2 demo events for CMRTC and 2 demo events for CBIT',
         () async {
       final cmrtc = await endpoints.venue.getIntelligence(
         sessionBuilder,
         WorldLensSeed.cmrtcKey,
       );
       expect(cmrtc.venue?.venueKey, WorldLensSeed.cmrtcKey);
-      expect(cmrtc.events.single.title, "YUGMORA '26");
+      expect(cmrtc.events.length, 3);
+      expect(cmrtc.events.first.title, "YUGMORA '26");
+      expect(cmrtc.events.first.isVerified, isTrue);
+      expect(
+        cmrtc.events
+            .where((e) => e.sourceType == WorldLensSeed.demoPreviewSourceType)
+            .map((e) => e.title)
+            .toSet(),
+        {'TECHNOVA 2027', 'CAMPUS CARNIVAL 2027'},
+      );
       expect(cmrtc.offers, isEmpty);
       expect(cmrtc.reviewCount, 0);
       expect(cmrtc.averageRating, isNull);
@@ -101,7 +121,17 @@ void main() {
         'CBIT',
       );
       expect(cbit.venue?.venueKey, WorldLensSeed.cbitKey);
-      expect(cbit.events, isEmpty);
+      expect(cbit.events.length, 2);
+      expect(
+        cbit.events.map((e) => e.title).toSet(),
+        {'CYBERFEST 2027', 'AFTERHOURS.EXE'},
+      );
+      expect(
+        cbit.events
+            .every((e) => e.sourceType == WorldLensSeed.demoPreviewSourceType),
+        isTrue,
+      );
+      expect(cbit.events.every((e) => !e.isVerified), isTrue);
       expect(cbit.offers, isEmpty);
       expect(cbit.reviewCount, 0);
       expect(cbit.averageRating, isNull);

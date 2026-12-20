@@ -25,6 +25,7 @@ class _FakeFallbackRepository implements NearbyPlacesRepository {
     required double latitude,
     required double longitude,
     int radiusMeters = 1000,
+    String? category,
     bool forceRefresh = false,
   }) async {
     calls++;
@@ -194,7 +195,9 @@ void main() {
         radiusMeters: 1000,
       );
 
-      expect(fallback.calls, 0);
+      // Overpass fallback is also queried to merge coverage across providers,
+      // and both Geoapify and OpenStreetMap attributions are preserved.
+      expect(fallback.calls, 1);
       expect(result.places.single.name, 'CMR Technical Campus');
       expect(result.places.single.isVerified, isTrue);
       expect(result.attribution, contains('Geoapify'));

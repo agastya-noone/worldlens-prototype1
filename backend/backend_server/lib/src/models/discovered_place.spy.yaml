@@ -1,0 +1,15 @@
+class: DiscoveredPlace
+fields:
+  id: String
+  name: String
+  category: String
+  rawCategoryLabel: String
+  latitude: double
+  longitude: double
+  address: String?
+  website: String?
+  googleMapsUri: String?
+  rating: double?
+  userRatingCount: int?
+  source: String
+  isVerified: bool

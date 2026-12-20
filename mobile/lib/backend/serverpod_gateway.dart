@@ -5,6 +5,7 @@ import '../config/worldlens_config.dart';
 import '../data/verified_venues.dart';
 import '../models/community_review.dart';
 import '../models/nearby_place.dart';
+import '../models/online_reviews.dart';
 import '../models/venue_event.dart';
 import '../models/venue_offer.dart';
 import '../places/geo_math.dart';
@@ -107,21 +108,42 @@ class ServerpodGateway extends UnconnectedBackendGateway
     return RemoteVenueIntelligencePayload(
       venueKey: key,
       events: r.events
-          .map(
-            (e) => VenueEvent(
+          .map((e) {
+            final isDemo = e.sourceType == 'demo_preview' && !e.isVerified;
+            var category = 'Event';
+            var description = e.description;
+            final catMatch = RegExp(r'^\[Category:\s*([^\]]+)\]\s*')
+                .firstMatch(description);
+            if (catMatch != null) {
+              category = catMatch.group(1)!.trim();
+              description = description.substring(catMatch.end).trim();
+            }
+            String? timeLabel;
+            final timeMatch =
+                RegExp(r'\s*Time:\s*([^.]+\bIST)\.?$').firstMatch(description);
+            if (timeMatch != null) {
+              timeLabel = timeMatch.group(1)!.trim();
+              description = description.substring(0, timeMatch.start).trim();
+            }
+            return VenueEvent(
               id: e.identityKey ?? 'event:${e.id}',
               title: e.title,
-              description: e.description,
+              description: description,
               venueId: key,
+              venueName: r.venue!.canonicalName,
               startTime: e.startAt,
               endTime: e.endAt,
-              category: 'Event',
-              dataSource: e.sourceType,
+              category: category,
+              timeLabel: timeLabel,
+              dataSource: isDemo
+                  ? 'DEMO PREVIEW (Seeded Campus Event)'
+                  : e.sourceType,
               sourceUrl: e.sourceUrl,
               registrationUrl: e.registrationUrl,
               isVerified: e.isVerified,
-            ),
-          )
+              isSampleData: isDemo,
+            );
+          })
           .toList(),
       offers: r.offers
           .map(
@@ -197,6 +219,163 @@ class ServerpodGateway extends UnconnectedBackendGateway
       eventsAdded: r.eventsAdded,
       eventsUpdated: r.eventsUpdated,
       message: r.errorMessage,
+    );
+  }
+
+  /// Calls the generated `client.venue.searchNearby` endpoint using the single
+  /// shared Serverpod client and maps each [api.DiscoveredPlace] cleanly into
+  /// a multi-provider [NearbyPlace] without fabricating OSM identifiers.
+  Future<List<NearbyPlace>> searchNearby({
+    required double latitude,
+    required double longitude,
+    required int radiusMeters,
+    String? category,
+  }) async {
+    final items = await client.venue.searchNearby(
+      latitude,
+      longitude,
+      radiusMeters,
+      category: category,
+    );
+    return items
+        .map(
+          (p) => mapDiscoveredPlace(
+            p,
+            userLatitude: latitude,
+            userLongitude: longitude,
+          ),
+        )
+        .toList(growable: false);
+  }
+
+  /// Maps a generated [api.DiscoveredPlace] into [NearbyPlace] preserving exact
+  /// provider identity (`google_places`, `osm`, or `worldlens_verified`).
+  static NearbyPlace mapDiscoveredPlace(
+    api.DiscoveredPlace p, {
+    required double userLatitude,
+    required double userLongitude,
+  }) {
+    final parts = p.id.split(':');
+    final isOsmId = parts.length == 3 &&
+        parts.first == 'osm' &&
+        (parts[1] == 'node' || parts[1] == 'way' || parts[1] == 'relation');
+    final parsedOsmId = isOsmId ? int.tryParse(parts[2]) : null;
+
+    final String provider;
+    final String osmType;
+    final String providerPlaceId;
+    final String attribution;
+
+    if (p.source == 'google_places') {
+      provider = 'google_places';
+      osmType = 'google_places';
+      providerPlaceId = p.id.startsWith('google_places:')
+          ? p.id.substring('google_places:'.length)
+          : p.id;
+      attribution = 'Google Maps';
+    } else if (isOsmId) {
+      provider = 'osm';
+      osmType = parts[1];
+      providerPlaceId = p.id;
+      attribution = p.isVerified
+          ? 'OpenStreetMap · Verified venue record'
+          : 'Data © OpenStreetMap contributors';
+    } else {
+      provider = p.source;
+      osmType = p.source;
+      providerPlaceId = p.id;
+      attribution = p.isVerified
+          ? 'Verified WorldLens campus record'
+          : p.source;
+    }
+
+    return NearbyPlace(
+      id: p.id,
+      osmType: osmType,
+      osmId: parsedOsmId,
+      provider: provider,
+      providerPlaceId: providerPlaceId,
+      name: p.name,
+      category: NearbyPlaceCategory.fromName(p.category),
+      rawCategoryLabel: p.rawCategoryLabel,
+      latitude: p.latitude,
+      longitude: p.longitude,
+      distanceMeters: GeoMath.distanceMeters(
+        userLatitude,
+        userLongitude,
+        p.latitude,
+        p.longitude,
+      ),
+      bearingDegrees: GeoMath.bearingDegrees(
+        userLatitude,
+        userLongitude,
+        p.latitude,
+        p.longitude,
+      ),
+      address: p.address,
+      website: p.website,
+      googleMapsUri: p.googleMapsUri,
+      rating: p.rating,
+      userRatingCount: p.userRatingCount,
+      sourceAttribution: attribution,
+      isVerified: p.isVerified,
+    );
+  }
+
+  /// Calls the generated `client.venue.getOnlineReviews(placeId)` endpoint
+  /// using the single shared Serverpod client and maps [api.OnlineReviewsResponse]
+  /// into mobile models without storing external review text locally in Postgres.
+  Future<OnlineGoogleReviewsResult> getOnlineReviews(
+    String placeIdOrVenueKey,
+  ) async {
+    final response = await client.venue.getOnlineReviews(placeIdOrVenueKey);
+    return mapOnlineReviewsResponse(response);
+  }
+
+  /// Maps a generated [api.OnlineReviewsResponse] and nested [api.OnlineReview]
+  /// DTOs into [OnlineGoogleReviewsResult] / [OnlineGoogleReview].
+  static OnlineGoogleReviewsResult mapOnlineReviewsResponse(
+    api.OnlineReviewsResponse response,
+  ) {
+    final OnlineReviewsStatus status;
+    switch (response.status) {
+      case 'ok':
+        status = OnlineReviewsStatus.loaded;
+      case 'empty':
+        status = OnlineReviewsStatus.empty;
+      case 'notFound':
+        status = OnlineReviewsStatus.notFound;
+      case 'ambiguous':
+        status = OnlineReviewsStatus.ambiguous;
+      case 'unavailable':
+        status = OnlineReviewsStatus.unavailable;
+      default:
+        status = OnlineReviewsStatus.error;
+    }
+
+    return OnlineGoogleReviewsResult(
+      status: status,
+      placeId: response.placeId,
+      displayName: response.displayName,
+      rating: response.rating,
+      userRatingCount: response.userRatingCount,
+      reviews: response.reviews
+          .map(
+            (r) => OnlineGoogleReview(
+              authorName: r.authorName,
+              authorPhotoUrl: r.authorPhotoUrl,
+              authorUri: r.authorUri,
+              rating: r.rating,
+              text: r.text,
+              relativePublishTime: r.relativePublishTime,
+              publishTime: r.publishTime,
+              googleMapsUri: r.googleMapsUri,
+            ),
+          )
+          .toList(growable: false),
+      googleMapsUri: response.googleMapsUri,
+      attribution: response.attribution,
+      errorMessage: response.errorMessage,
     );
   }
 

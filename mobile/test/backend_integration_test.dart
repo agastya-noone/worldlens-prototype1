@@ -192,8 +192,14 @@ void main() {
         expect(snap.providerConnected, isTrue);
         expect(snap.reviewAggregate?.reviewCount, 2);
         expect(snap.reviewAggregate?.averageRating, 4.5);
-        // 9. Empty remote events preserve local verified YUGMORA '26 event!
-        expect(snap.events.single.title, "YUGMORA '26");
+        // 9. Empty remote events preserve local verified YUGMORA '26 alongside demo preview events!
+        final yugmora = snap.events.singleWhere(
+          (e) => e.id == VerifiedEventsData.yugmora26.id,
+        );
+        expect(yugmora.title, "YUGMORA '26");
+        expect(yugmora.isVerified, isTrue);
+        expect(yugmora.sourceUrl, 'https://www.yugmora.in/');
+        expect(snap.events.where((e) => e.isDemoPreview).length, 2);
       },
     );
 
@@ -223,7 +229,13 @@ void main() {
         final snap = await repo.fetchForVenue(
           VerifiedVenueCatalog.cmrtcCanonicalId,
         );
-        expect(snap.events.single.title, "YUGMORA '26");
+        final yugmora = snap.events.singleWhere(
+          (e) => e.id == VerifiedEventsData.yugmora26.id,
+        );
+        expect(yugmora.title, "YUGMORA '26");
+        expect(yugmora.isVerified, isTrue);
+        expect(yugmora.sourceUrl, 'https://www.yugmora.in/');
+        expect(snap.events.where((e) => e.isDemoPreview).length, 2);
         expect(snap.reviewAggregate, isNull);
       },
     );
@@ -251,7 +263,13 @@ void main() {
           final snap = await repo.fetchForVenue(
             VerifiedVenueCatalog.cmrtcCanonicalId,
           );
-          expect(snap.events.single.title, "YUGMORA '26");
+          final yugmora = snap.events.singleWhere(
+            (e) => e.id == VerifiedEventsData.yugmora26.id,
+          );
+          expect(yugmora.title, "YUGMORA '26");
+          expect(yugmora.isVerified, isTrue);
+          expect(yugmora.sourceUrl, 'https://www.yugmora.in/');
+          expect(snap.events.where((e) => e.isDemoPreview).length, 2);
           service.dispose();
         }
       },
@@ -347,7 +365,7 @@ void main() {
         );
         await tester.pump();
 
-        expect(find.text('Community reviews'), findsOneWidget);
+        expect(find.text('WorldLens Community Reviews'), findsOneWidget);
         expect(find.text('No community reviews yet'), findsOneWidget);
         expect(find.textContaining('/ 5'), findsNothing);
       },

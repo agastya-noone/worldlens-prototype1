@@ -9,11 +9,10 @@ import '../camera/auto_scan_controller.dart';
 import '../camera/camera_session_controller.dart';
 import '../camera/mlkit_text_recognition_backend.dart';
 import '../camera/venue_signage_recognizer.dart';
-import '../config/worldlens_config.dart';
 import '../data/app_state.dart';
+import '../models/nearby_place.dart';
 import '../data/verified_venues.dart';
 import '../places/current_venue_resolver.dart';
-import '../places/directional_engine.dart';
 import '../places/nearby_places_controller.dart';
 import '../places/venue_intelligence_repository.dart';
 import '../repositories/event_repository.dart';
@@ -23,10 +22,7 @@ import '../sensors/location_session_controller.dart';
 import '../theme/worldlens_colors.dart';
 import '../theme/worldlens_theme.dart';
 import '../widgets/brand_mark.dart';
-import '../widgets/camera_directional_overlay.dart';
 import '../widgets/camera_recognized_venue_card.dart';
-import '../widgets/camera_sensor_hud.dart';
-import '../widgets/camera_venue_banner.dart';
 import '../widgets/camera_viewfinder_overlay.dart';
 import '../widgets/nearby_place_sheet.dart';
 
@@ -83,8 +79,6 @@ class _CameraScreenState extends State<CameraScreen>
   late LocationSessionController _location;
   late final CompassSessionController _compass;
   NearbyPlacesController? _nearbyPlaces;
-  VerifiedVenueCatalog _venueCatalog = const VerifiedVenueCatalog();
-  CurrentVenueResolver _currentVenueResolver = const CurrentVenueResolver();
   EventRepository _eventRepository = const UnconnectedEventRepository();
   VenueIntelligenceRepository _intelligenceRepository =
       const UnconnectedVenueIntelligenceRepository();
@@ -92,7 +86,6 @@ class _CameraScreenState extends State<CameraScreen>
   late final bool _ownsScanner;
   late final AutoScanController _autoScan;
 
-  double _horizontalFov = WorldLensConfig.defaultHorizontalFovDegrees;
   late final bool _ownsSession;
   bool _ownsLocation = false;
   late final bool _ownsCompass;
@@ -167,14 +160,6 @@ class _CameraScreenState extends State<CameraScreen>
 
     _nearbyPlaces =
         widget.nearbyPlacesController ?? sharedScope?.nearbyPlacesController;
-    _venueCatalog =
-        widget.venueCatalog ??
-        sharedScope?.venueCatalog ??
-        const VerifiedVenueCatalog();
-    _currentVenueResolver =
-        widget.currentVenueResolver ??
-        sharedScope?.currentVenueResolver ??
-        CurrentVenueResolver(venueCatalog: _venueCatalog);
     _eventRepository =
         widget.eventRepository ??
         sharedScope?.eventRepository ??
@@ -186,10 +171,6 @@ class _CameraScreenState extends State<CameraScreen>
           eventRepository: _eventRepository,
           offerRepository: const UnconnectedOfferRepository(),
         );
-    _horizontalFov =
-        sharedScope?.preferences.directionalFovDegrees ??
-        WorldLensConfig.defaultHorizontalFovDegrees;
-
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (shouldStartLocation) {
@@ -307,6 +288,35 @@ class _CameraScreenState extends State<CameraScreen>
 
   void _clearVisualMatch() {
     _autoScan.clearLock();
+  }
+
+  Future<void> _openNearbyPlaces() async {
+    final controller = _nearbyPlaces;
+    if (controller == null) return;
+    final place = await showModalBottomSheet<NearbyPlace>(
+      context: context,
+      builder: (context) => ListenableBuilder(
+        listenable: controller,
+        builder: (context, _) => SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              const ListTile(title: Text('Nearby places')),
+              if (controller.allPlaces.isEmpty)
+                const ListTile(title: Text('No nearby places available')),
+              for (final place in controller.allPlaces)
+                ListTile(
+                  title: Text(place.name),
+                  onTap: () => Navigator.of(context).pop(place),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!mounted || place == null) return;
+    showNearbyPlaceDetailSheet(context, place,
+      intelligenceRepository: _intelligenceRepository);
   }
 
   void _openVisualVenueDetails(SignageRecognitionResult match) {
@@ -439,20 +449,14 @@ class _CameraScreenState extends State<CameraScreen>
                   ),
                 ),
 
-                // Isolated GPS + Compass HUD pill (rebuilds independently of CameraPreview)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-                  child: Center(
-                    child: CameraSensorHud(
-                      locationController: _location,
-                      compassController: _compass,
-                    ),
-                  ),
-                ),
-
-                // Separate visual recognition priority over geofence fallback.
-                // 1. Visual recognition success card (hides conflicting GPS markers)
-                // 2. Geofence venue banner (when no visual venue is selected)
+                // GPS and compass stay strictly in the background (distance
+                // calculation, Nearby/Explore list, and post-match context).
+                // No hovering location/venue tag is shown on camera open,
+                // after Clear, or after 2-miss dismissal.
+                //
+                // Only show the hovering venue card when:
+                // (a) OCR/visual recognition matches a building, or
+                // (b) the user explicitly taps a venue from Nearby/Search.
                 if (showPreview)
                   AnimatedSwitcher(
                     duration: transitionDuration,
@@ -508,78 +512,18 @@ class _CameraScreenState extends State<CameraScreen>
                   ),
                   const SizedBox(height: 12),
                 ] else ...[
-                  if (showPreview)
-                    CameraVenueBanner(
-                      locationController: _location,
-                      currentVenueResolver: _currentVenueResolver,
-                      eventRepository: _eventRepository,
-                      onTapVenue: (match) {
-                        final pos = _location.position;
-                        if (pos == null) return;
-                        showNearbyPlaceDetailSheet(
-                          context,
-                          match.venue.toNearbyPlace(
-                            userLatitude: pos.latitude,
-                            userLongitude: pos.longitude,
-                          ),
-                          intelligenceRepository: _intelligenceRepository,
-                        );
-                      },
+                  if (showPreview && _nearbyPlaces != null)
+                    TextButton(
+                      onPressed: () => _openNearbyPlaces(),
+                      child: const Text('Nearby'),
                     ),
-
-                  if (showPreview &&
-                      _nearbyPlaces != null &&
-                      _session.activeLensDirection !=
-                          CameraLensDirection.front) ...[
-                    const SizedBox(height: 6),
-                    Text(
-                      'Compass-bearing markers · Not visual recognition',
-                      textAlign: TextAlign.center,
-                      style: WorldLensTypography.body(
-                        size: 10,
-                        color: WorldLensColors.softText.withValues(alpha: 0.78),
-                      ),
-                    ),
-                    Expanded(
-                      child: CameraDirectionalOverlay(
-                        locationController: _location,
-                        compassController: _compass,
-                        nearbyPlacesController: _nearbyPlaces!,
-                        engine: DirectionalEngine(
-                          config: DirectionalConfig(
-                            horizontalFovDegrees: _horizontalFov,
-                          ),
-                        ),
-                        onSelectPlace: (place) => showNearbyPlaceDetailSheet(
-                          context,
-                          place,
-                          intelligenceRepository: _intelligenceRepository,
-                        ),
-                      ),
-                    ),
-                  ] else ...[
-                    const Spacer(),
-                    if (showPreview &&
-                        _session.activeLensDirection ==
-                            CameraLensDirection.front)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 24),
-                        child: Text(
-                          'Switch to rear camera for directional markers',
-                          textAlign: TextAlign.center,
-                          style: WorldLensTypography.body(
-                            size: 12,
-                            color: WorldLensColors.softText,
-                          ),
-                        ),
-                      ),
+                  const Spacer(),
                     if (!showPreview)
                       Flexible(
                         flex: 8,
                         child: Center(child: _buildStateCard()),
                       ),
                     const Spacer(),
-                  ],
                 ],
 
                 // Bottom control area with explicit Scan Building trigger

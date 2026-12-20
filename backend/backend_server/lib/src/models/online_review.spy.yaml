@@ -1,0 +1,10 @@
+class: OnlineReview
+fields:
+  authorName: String
+  authorPhotoUrl: String?
+  authorUri: String?
+  rating: int
+  text: String
+  relativePublishTime: String?
+  publishTime: DateTime?
+  googleMapsUri: String?

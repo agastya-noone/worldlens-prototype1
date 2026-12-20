@@ -9,6 +9,7 @@ import '../places/composite_venue_repository.dart';
 import '../places/current_venue_resolver.dart';
 import '../places/geo_math.dart';
 import '../backend/serverpod_gateway.dart';
+import '../backend/serverpod_nearby_places_repository.dart';
 import '../places/nearby_places_controller.dart';
 import '../places/nearby_places_repository.dart';
 import '../places/overpass_nearby_places_repository.dart';
@@ -65,7 +66,12 @@ class WorldLensAppState extends ChangeNotifier {
       ownedOverpass = OverpassNearbyPlacesRepository(
         venueCatalog: this.venueCatalog,
       );
+      final gw = this.backendService.gateway;
+      final primaryRepo = gw is ServerpodGateway
+          ? ServerpodNearbyPlacesRepository(searchCall: gw.searchNearby)
+          : null;
       repo = CompositeVenueRepository(
+        primaryRepository: primaryRepo,
         geoapifyRepository: null,
         fallbackRepository: ownedOverpass,
         venueCatalog: this.venueCatalog,

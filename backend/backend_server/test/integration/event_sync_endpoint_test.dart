@@ -77,12 +77,28 @@ void main() {
         session,
         where: (t) => t.venueKey.equals(WorldLensSeed.cmrtcKey),
       );
-      expect(allCmrtcEvents.length, 2);
+      final verifiedEvents =
+          allCmrtcEvents.where((e) => e.sourceType == 'verified').toList();
+      final scrapedEvents =
+          allCmrtcEvents.where((e) => e.sourceType == 'scraped').toList();
+      final demoEvents = allCmrtcEvents
+          .where((e) => e.sourceType == WorldLensSeed.demoPreviewSourceType)
+          .toList();
+
+      expect(verifiedEvents.length, 1);
+      expect(scrapedEvents.length, 1);
+      expect(demoEvents.length, 2);
+      expect(allCmrtcEvents.length, 4);
 
       final yugmora =
-          allCmrtcEvents.firstWhere((e) => e.title == "YUGMORA '26");
+          verifiedEvents.firstWhere((e) => e.title == "YUGMORA '26");
       expect(yugmora.isVerified, isTrue);
       expect(yugmora.sourceType, 'verified');
+
+      for (final demo in demoEvents) {
+        expect(demo.isVerified, isFalse);
+        expect(demo.sourceType, WorldLensSeed.demoPreviewSourceType);
+      }
     });
 
     test('enforces per-campus cooldown and deduplicates concurrent sync calls',

@@ -21,6 +21,8 @@ review:
   - getReviews:
 venue:
   - resolveFromOcr:
+  - getOnlineReviews:
+  - searchNearby:
   - resolveVenue:
   - getIntelligence:
 greeting:

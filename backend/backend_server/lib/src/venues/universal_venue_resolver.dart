@@ -116,6 +116,447 @@ class GooglePlacesProvider implements PlaceProvider {
   final http.Client client;
   final String key;
   static const timeout = Duration(seconds: 5);
+  static const Duration nearbyCacheTtl = Duration(minutes: 3);
+  static const Duration reviewsCacheTtl = Duration(minutes: 15);
+  static final Map<String, ({DateTime fetchedAt, List<DiscoveredPlace> places})>
+  _nearbyCache = {};
+  static final Map<String, ({DateTime fetchedAt, OnlineReviewsResponse data})>
+  _reviewsCache = {};
+
+  static void clearNearbyCacheForTesting() => _nearbyCache.clear();
+  static void clearReviewsCacheForTesting() => _reviewsCache.clear();
+
+  /// Resolves a Google Place ID strictly when a single unambiguous match
+  /// supports [query]. Never attaches reviews from a similarly named place.
+  Future<({String? placeId, bool ambiguous})> resolveUnambiguousPlaceId(
+    String query,
+    double? lat,
+    double? lng,
+  ) async {
+    final body = <String, dynamic>{'textQuery': query, 'pageSize': 5};
+    if (lat != null && lng != null && lat.abs() <= 90 && lng.abs() <= 180) {
+      body['locationBias'] = {
+        'circle': {
+          'center': {'latitude': lat, 'longitude': lng},
+          'radius': 50000.0,
+        },
+      };
+    }
+
+    final response = await client
+        .post(
+          Uri.parse('https://places.googleapis.com/v1/places:searchText'),
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Goog-Api-Key': key,
+            'X-Goog-FieldMask': 'places.id,places.displayName',
+          },
+          body: jsonEncode(body),
+        )
+        .timeout(timeout);
+
+    if (response.statusCode != 200) {
+      return (placeId: null, ambiguous: false);
+    }
+
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+    final matches = <String>{};
+    for (final p in (data['places'] as List? ?? []).whereType<Map>()) {
+      final id = p['id'] as String?;
+      final name = p['displayName']?['text'] as String?;
+      if (id == null || name == null) continue;
+      // Treat both exact/subset matches and superset sub-building matches
+      // (e.g. "CMR Technical Campus" vs "CMR Technical Campus Auditorium")
+      // as competing candidates so we never pick the wrong building.
+      if (OcrQuery.supportsName(query, name) ||
+          OcrQuery.supportsName(name, query)) {
+        matches.add(id);
+      }
+    }
+
+    if (matches.isEmpty) return (placeId: null, ambiguous: false);
+    if (matches.length > 1) return (placeId: null, ambiguous: true);
+    return (placeId: matches.single, ambiguous: false);
+  }
+
+  /// Fetches live online reviews from Google Places API (New) Place Details.
+  ///
+  /// Uses minimal explicit field mask, 5s timeout, and 15-minute in-memory TTL
+  /// cache (never stores external review content in PostgreSQL and never caches
+  /// error/quota responses).
+  Future<OnlineReviewsResponse> fetchOnlineReviews(
+    String rawPlaceId, {
+    bool useCache = true,
+  }) async {
+    final placeId = rawPlaceId.startsWith('google_places:')
+        ? rawPlaceId.substring('google_places:'.length).trim()
+        : rawPlaceId.trim();
+    if (placeId.isEmpty) {
+      return OnlineReviewsResponse(
+        reviews: const [],
+        attribution: 'Google Maps',
+        status: 'notFound',
+        errorMessage: 'Missing Google Place ID.',
+      );
+    }
+
+    final now = DateTime.now().toUtc();
+    if (useCache) {
+      final cached = _reviewsCache[placeId];
+      if (cached != null &&
+          now.difference(cached.fetchedAt) < reviewsCacheTtl) {
+        return cached.data;
+      }
+    }
+
+    final http.Response response;
+    try {
+      response = await client
+          .get(
+            Uri.https('places.googleapis.com', '/v1/places/$placeId'),
+            headers: {
+              'X-Goog-Api-Key': key,
+              'X-Goog-FieldMask':
+                  'displayName,rating,userRatingCount,reviews,googleMapsUri',
+            },
+          )
+          .timeout(timeout);
+    } on TimeoutException {
+      return OnlineReviewsResponse(
+        placeId: placeId,
+        reviews: const [],
+        attribution: 'Google Maps',
+        status: 'error',
+        errorMessage: 'Google Places request timed out.',
+      );
+    } catch (_) {
+      return OnlineReviewsResponse(
+        placeId: placeId,
+        reviews: const [],
+        attribution: 'Google Maps',
+        status: 'error',
+        errorMessage: 'Could not reach Google Places right now.',
+      );
+    }
+
+    if (response.statusCode == 404) {
+      return OnlineReviewsResponse(
+        placeId: placeId,
+        reviews: const [],
+        attribution: 'Google Maps',
+        status: 'notFound',
+        errorMessage: 'Place not found on Google Maps.',
+      );
+    }
+    if (response.statusCode == 403 || response.statusCode == 429) {
+      return OnlineReviewsResponse(
+        placeId: placeId,
+        reviews: const [],
+        attribution: 'Google Maps',
+        status: 'unavailable',
+        errorMessage: 'Google Places quota or API restriction reached.',
+      );
+    }
+    if (response.statusCode != 200) {
+      return OnlineReviewsResponse(
+        placeId: placeId,
+        reviews: const [],
+        attribution: 'Google Maps',
+        status: 'error',
+        errorMessage:
+            'Google Places returned HTTP ${response.statusCode}.',
+      );
+    }
+
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+    final reviews = <OnlineReview>[];
+    for (final r in (data['reviews'] as List? ?? []).whereType<Map>()) {
+      final ratingNum = r['rating'] as num?;
+      final text = r['text']?['text'] as String? ??
+          r['originalText']?['text'] as String? ??
+          '';
+      if (ratingNum == null) continue;
+      final author = r['authorAttribution'] is Map
+          ? r['authorAttribution'] as Map
+          : const {};
+      final publishRaw = r['publishTime'] as String?;
+
+      reviews.add(
+        OnlineReview(
+          authorName:
+              (author['displayName'] as String?)?.trim().isNotEmpty == true
+                  ? (author['displayName'] as String).trim()
+                  : 'Google user',
+          authorPhotoUrl: author['photoUri'] as String?,
+          authorUri: author['uri'] as String?,
+          rating: ratingNum.toInt().clamp(1, 5),
+          text: text.trim(),
+          relativePublishTime: r['relativePublishTimeDescription'] as String?,
+          publishTime:
+              publishRaw == null ? null : DateTime.tryParse(publishRaw)?.toUtc(),
+          googleMapsUri: r['googleMapsUri'] as String?,
+        ),
+      );
+    }
+
+    final result = OnlineReviewsResponse(
+      placeId: placeId,
+      displayName: data['displayName']?['text'] as String?,
+      rating: (data['rating'] as num?)?.toDouble(),
+      userRatingCount: (data['userRatingCount'] as num?)?.toInt(),
+      reviews: reviews,
+      googleMapsUri: data['googleMapsUri'] as String?,
+      attribution: 'Google Maps',
+      status: reviews.isEmpty ? 'empty' : 'ok',
+    );
+
+    if (useCache) {
+      _reviewsCache[placeId] = (fetchedAt: now, data: result);
+    }
+    return result;
+  }
+
+  /// Official Google Places API (New) Table A supported types per WorldLens category.
+  static List<String> googleTypesForCategory(String? category) {
+    switch ((category ?? 'all').trim().toLowerCase()) {
+      case 'restaurant':
+      case 'restaurants':
+        return const ['restaurant', 'fast_food_restaurant', 'bakery'];
+      case 'cafe':
+      case 'cafes':
+        return const ['cafe', 'coffee_shop', 'tea_house'];
+      case 'shopping':
+        return const [
+          'shopping_mall',
+          'department_store',
+          'clothing_store',
+          'electronics_store',
+          'store',
+          'supermarket',
+        ];
+      case 'convenience':
+        return const ['convenience_store', 'supermarket', 'grocery_store'];
+      case 'mall':
+      case 'malls':
+        return const ['shopping_mall', 'department_store'];
+      case 'cinema':
+        return const ['movie_theater'];
+      case 'entertainment':
+        return const [
+          'amusement_park',
+          'bowling_alley',
+          'night_club',
+          'bar',
+          'performing_arts_theater',
+          'movie_theater',
+        ];
+      case 'park':
+      case 'parks':
+        return const ['park', 'national_park', 'playground'];
+      case 'attraction':
+      case 'attractions':
+        return const [
+          'tourist_attraction',
+          'museum',
+          'art_gallery',
+          'zoo',
+          'aquarium',
+        ];
+      case 'education':
+        // Note: Google Places API (New) Table A supports university, school, library.
+        return const ['university', 'school', 'library'];
+      default:
+        return const [
+          'restaurant',
+          'cafe',
+          'shopping_mall',
+          'park',
+          'tourist_attraction',
+          'university',
+          'movie_theater',
+          'supermarket',
+        ];
+    }
+  }
+
+  /// Maps Google Places `primaryType` / `types` to WorldLens category + label.
+  static ({String category, String label}) mapGoogleCategory(
+    String? primaryType,
+    List<String> types,
+  ) {
+    final ordered = <String>[
+      if (primaryType != null && primaryType.isNotEmpty) primaryType,
+      ...types,
+    ].map((t) => t.toLowerCase()).toList();
+
+    bool hasAny(Set<String> set) => ordered.any(set.contains);
+
+    if (hasAny(const {'cafe', 'coffee_shop', 'tea_house'})) {
+      return (category: 'cafe', label: 'Cafe');
+    }
+    if (hasAny(const {'restaurant', 'fast_food_restaurant', 'bakery'})) {
+      return (category: 'restaurant', label: 'Restaurant');
+    }
+    if (hasAny(const {'movie_theater'})) {
+      return (category: 'cinema', label: 'Cinema');
+    }
+    if (hasAny(const {
+      'amusement_park',
+      'bowling_alley',
+      'night_club',
+      'bar',
+      'performing_arts_theater',
+    })) {
+      return (category: 'entertainment', label: 'Entertainment');
+    }
+    if (hasAny(const {'shopping_mall', 'department_store'})) {
+      return (category: 'mall', label: 'Mall');
+    }
+    if (hasAny(const {'convenience_store', 'supermarket', 'grocery_store'})) {
+      return (category: 'convenience', label: 'Convenience');
+    }
+    if (hasAny(const {'clothing_store', 'electronics_store', 'store'})) {
+      return (category: 'shopping', label: 'Shopping');
+    }
+    if (hasAny(const {'park', 'national_park', 'playground'})) {
+      return (category: 'park', label: 'Park');
+    }
+    if (hasAny(const {
+      'tourist_attraction',
+      'museum',
+      'art_gallery',
+      'zoo',
+      'aquarium',
+    })) {
+      return (category: 'attraction', label: 'Attraction');
+    }
+    if (hasAny(const {'university', 'school', 'library'})) {
+      return (category: 'education', label: 'Education');
+    }
+    return (category: 'other', label: 'Venue');
+  }
+
+  /// Dynamic Google Places API (New) Nearby Search (`places:searchNearby`).
+  ///
+  /// Uses current GPS coordinates, actual clamped radius (up to 50,000 m),
+  /// explicit minimal field mask (no wildcard), and caches successful responses
+  /// keyed by `(lat, lng, radius, category)`. Never caches failures.
+  Future<List<DiscoveredPlace>> searchNearby({
+    required double latitude,
+    required double longitude,
+    required int radiusMeters,
+    String? category,
+    int maxResultCount = 20,
+    bool useCache = true,
+  }) async {
+    final safeRadius = radiusMeters.clamp(100, 50000);
+    final normalizedCat = (category ?? 'all').trim().toLowerCase();
+    final cacheKey =
+        '${latitude.toStringAsFixed(3)}|${longitude.toStringAsFixed(3)}|$safeRadius|$normalizedCat';
+    final now = DateTime.now().toUtc();
+
+    if (useCache) {
+      final cached = _nearbyCache[cacheKey];
+      if (cached != null && now.difference(cached.fetchedAt) < nearbyCacheTtl) {
+        return cached.places;
+      }
+    }
+
+    final body = <String, dynamic>{
+      'includedTypes': googleTypesForCategory(normalizedCat),
+      'maxResultCount': maxResultCount.clamp(1, 20),
+      'rankPreference': 'DISTANCE',
+      'locationRestriction': {
+        'circle': {
+          'center': {'latitude': latitude, 'longitude': longitude},
+          'radius': safeRadius.toDouble(),
+        },
+      },
+    };
+
+    final response = await client
+        .post(
+          Uri.parse('https://places.googleapis.com/v1/places:searchNearby'),
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Goog-Api-Key': key,
+            'X-Goog-FieldMask':
+                'places.id,places.displayName,places.location,places.formattedAddress,places.types,places.primaryType,places.rating,places.userRatingCount,places.websiteUri,places.googleMapsUri',
+          },
+          body: jsonEncode(body),
+        )
+        .timeout(timeout);
+
+    if (response.statusCode != 200) {
+      throw StateError(
+        'Google Places Nearby Search returned HTTP ${response.statusCode}.',
+      );
+    }
+
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+    final results = <DiscoveredPlace>[];
+    final origin = PlaceCandidate(
+      id: 'origin',
+      name: 'origin',
+      lat: latitude,
+      lng: longitude,
+      provider: 'gps',
+    );
+
+    for (final p in (data['places'] as List? ?? []).whereType<Map>()) {
+      final id = p['id'] as String?;
+      final name = p['displayName']?['text'] as String?;
+      final loc = p['location'] as Map?;
+      if (id == null || name == null || name.trim().isEmpty || loc == null) {
+        continue;
+      }
+      final lat = (loc['latitude'] as num?)?.toDouble();
+      final lng = (loc['longitude'] as num?)?.toDouble();
+      if (lat == null || lng == null || !lat.isFinite || !lng.isFinite) {
+        continue;
+      }
+
+      // Enforce strict circular distance boundary matching requested radius.
+      final dist = origin.distanceTo(
+        PlaceCandidate(
+          id: id,
+          name: name,
+          lat: lat,
+          lng: lng,
+          provider: 'google_places',
+        ),
+      );
+      if (dist > safeRadius) continue;
+
+      final types = (p['types'] is List)
+          ? (p['types'] as List).whereType<String>().toList()
+          : const <String>[];
+      final mapped = mapGoogleCategory(p['primaryType'] as String?, types);
+
+      results.add(
+        DiscoveredPlace(
+          id: 'google_places:$id',
+          name: name.trim(),
+          category: mapped.category,
+          rawCategoryLabel: mapped.label,
+          latitude: lat,
+          longitude: lng,
+          address: p['formattedAddress'] as String?,
+          website: p['websiteUri'] as String?,
+          googleMapsUri: p['googleMapsUri'] as String?,
+          rating: (p['rating'] as num?)?.toDouble(),
+          userRatingCount: (p['userRatingCount'] as num?)?.toInt(),
+          source: 'google_places',
+          isVerified: false,
+        ),
+      );
+    }
+
+    if (useCache) {
+      _nearbyCache[cacheKey] = (fetchedAt: now, places: results);
+    }
+    return results;
+  }
 
   @override
   Future<PlaceCandidate?> search(String query, double? lat, double? lng) async {

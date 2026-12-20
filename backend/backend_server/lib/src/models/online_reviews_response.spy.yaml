@@ -1,0 +1,11 @@
+class: OnlineReviewsResponse
+fields:
+  placeId: String?
+  displayName: String?
+  rating: double?
+  userRatingCount: int?
+  reviews: List<OnlineReview>
+  googleMapsUri: String?
+  attribution: String
+  status: String
+  errorMessage: String?
